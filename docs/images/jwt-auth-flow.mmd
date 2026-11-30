@@ -1,0 +1,49 @@
+sequenceDiagram
+    actor Client
+    participant AC as AuthController<br/>/api/auth/login
+    participant AM as AuthenticationManager<br/>(DaoAuthenticationProvider)
+    participant UDS as UserDetailsService
+    participant JTP as JwtTokenProvider
+    participant JAF as JwtAuthenticationFilter<br/>(OncePerRequestFilter)
+    participant SCH as SecurityContextHolder
+    participant PA as @PreAuthorize<br/>Controller / Method
+
+    rect rgb(240, 248, 255)
+    note over Client, JTP: PHASE 1 — LOGIN
+    Client->>AC: POST /api/auth/login<br/>{ username, password }
+    AC->>AM: authenticate(UsernamePasswordAuthenticationToken)
+    AM->>UDS: loadUserByUsername(username)
+    UDS-->>AM: UserDetails (roles, encoded password)
+    AM->>AM: verify password (BCrypt, trong DaoAuthenticationProvider)
+    AM-->>AC: Authentication (đã xác thực)
+    AC->>JTP: generateToken(username, roles, fullName)
+    JTP-->>AC: JWT (header.payload.signature)
+    AC-->>Client: 200 OK — { "token": "eyJhbG..." }
+    end
+
+    rect rgb(255, 250, 240)
+    note over Client, SCH: PHASE 2 — REQUEST VỚI BEARER TOKEN
+    Client->>JAF: GET /api/resource<br/>Header: Authorization: Bearer eyJhbG...
+    JAF->>JAF: trích xuất token từ header
+    alt Token hợp lệ
+        JAF->>JTP: parseClaims(token)
+        JTP-->>JAF: Claims (username, roles) [ném JwtException nếu sai chữ ký / hết hạn]
+        JAF->>UDS: loadUserByUsername(username)
+        UDS-->>JAF: UserDetails (roles/authorities)
+        JAF->>SCH: setAuthentication(UsernamePasswordAuthenticationToken)
+        note over SCH: SecurityContext giờ chứa<br/>Principal + Authorities
+    else Token thiếu / sai chữ ký / hết hạn
+        JAF-->>Client: 401 Unauthorized (ProblemDetail, qua AuthenticationEntryPoint)
+    end
+    end
+
+    rect rgb(240, 255, 240)
+    note over SCH, PA: PHASE 3 — PHÂN QUYỀN
+    SCH->>PA: dispatch request
+    PA->>PA: @PreAuthorize("hasRole('ADMIN')")<br/>kiểm tra authorities trong SecurityContext
+    alt Có quyền
+        PA-->>Client: 200 OK — { data }
+    else Không có quyền
+        PA-->>Client: 403 Forbidden
+    end
+    end

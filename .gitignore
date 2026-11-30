@@ -1,0 +1,20 @@
+# Hai repo code riêng — quản lý độc lập trong clearing-in-code/
+/clearing-in-code/
+
+# Cấu hình / kỹ năng cá nhân của agent theo máy
+/.claude/
+/skills-cho-claude/
+
+# Bản sao lưu thủ công cũ (không cần khi đã quản lý bằng Git)
+/_backup-*
+/docs/_backup-*/
+
+# File xuất bản nặng và bản lưu trữ cũ (giữ file .md làm nguồn duy nhất)
+*.pdf
+/docs/clearing-in-docs/
+/docs/_tools/**/node_modules/
+/docs/_tools/**/*.html
+
+# Hệ điều hành
+.DS_Store
+Thumbs.db

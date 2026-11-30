@@ -1,0 +1,140 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1270 860" width="1270" height="860" font-family="Inter, 'Segoe UI', Roboto, Arial, sans-serif" xmlns:c2pa="http://c2pa.org/manifest">
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#475569"/></marker><marker id="ahd" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#7c3aed"/></marker></defs>
+<rect width="1270" height="860" fill="#ffffff"/>
+<text x="250" y="47" font-size="12" font-weight="700" fill="#6b7280" text-anchor="start">Người dùng</text>
+<rect x="440" y="26" width="108" height="34" rx="17" fill="#e8f0fe" stroke="#3b6fd4" stroke-width="1.4"/>
+<text x="494.0" y="47.25" font-size="12.5" font-weight="700" fill="#1f2937" text-anchor="middle">Maker</text>
+<polyline points="494,60 494,98" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="562" y="26" width="108" height="34" rx="17" fill="#e8f0fe" stroke="#3b6fd4" stroke-width="1.4"/>
+<text x="616.0" y="47.25" font-size="12.5" font-weight="700" fill="#1f2937" text-anchor="middle">Checker</text>
+<polyline points="616,60 616,98" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="684" y="26" width="108" height="34" rx="17" fill="#e8f0fe" stroke="#3b6fd4" stroke-width="1.4"/>
+<text x="738.0" y="47.25" font-size="12.5" font-weight="700" fill="#1f2937" text-anchor="middle">Operator</text>
+<polyline points="738,60 738,98" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="806" y="26" width="108" height="34" rx="17" fill="#e8f0fe" stroke="#3b6fd4" stroke-width="1.4"/>
+<text x="860.0" y="47.25" font-size="12.5" font-weight="700" fill="#1f2937" text-anchor="middle">Admin</text>
+<polyline points="860,60 860,98" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="430" y="100" width="500" height="58" rx="8" fill="#eef2ff" stroke="#4f46e5" stroke-width="1.4"/>
+<text x="680.0" y="126.0" font-size="13" font-weight="700" fill="#1f2937" text-anchor="middle">Angular SPA (NG-ZORRO) · :4200</text>
+<text x="680.0" y="143.0" font-size="11" font-weight="400" fill="#6b7280" text-anchor="middle">Dashboard · Điện về · Treo · Cắt treo · Monitoring · Báo cáo</text>
+<polyline points="830,158 830,278" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#ah)"/>
+<text x="838" y="200" font-size="10.5" font-weight="600" fill="#475569" text-anchor="start">HTTP JSON + JWT</text>
+<rect x="250" y="206" width="1004" height="432" rx="12" fill="#f8fafc" stroke="#334155" stroke-width="2"/>
+<text x="266" y="230" font-size="14" font-weight="700" fill="#1f2937" text-anchor="start">Spring Boot app · 1 JVM · :8080</text>
+<text x="500" y="230" font-size="12" font-weight="400" fill="#6b7280" text-anchor="start">— modular monolith, package theo tính năng</text>
+<rect x="266" y="244" width="670" height="380" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="1.2"/>
+<text x="282" y="266" font-size="12.5" font-weight="700" fill="#334155" text-anchor="start">Clearing In  ·  /api/**</text>
+<rect x="282" y="280" width="444" height="58" rx="8" fill="#f1f5f9" stroke="#64748b" stroke-width="1.4"/>
+<text x="504.0" y="306.0" font-size="13" font-weight="700" fill="#1f2937" text-anchor="middle">ingest</text>
+<text x="504.0" y="323.0" font-size="11" font-weight="400" fill="#6b7280" text-anchor="middle">parser 4 kênh · IngestService · MessageIngestGateway</text>
+<rect x="740" y="280" width="180" height="58" rx="8" fill="#f1f5f9" stroke="#64748b" stroke-width="1.4"/>
+<text x="830.0" y="306.0" font-size="13" font-weight="700" fill="#1f2937" text-anchor="middle">auth</text>
+<text x="830.0" y="323.0" font-size="11" font-weight="400" fill="#6b7280" text-anchor="middle">JWT · SecurityConfig</text>
+<rect x="282" y="354" width="210" height="66" rx="8" fill="#f1f5f9" stroke="#64748b" stroke-width="1.4"/>
+<text x="387.0" y="376.5" font-size="13" font-weight="700" fill="#1f2937" text-anchor="middle">stp + posting</text>
+<text x="387.0" y="393.5" font-size="11" font-weight="400" fill="#6b7280" text-anchor="middle">validation chain</text>
+<text x="387.0" y="408.5" font-size="11" font-weight="400" fill="#6b7280" text-anchor="middle">PostingExecutor (gọi T24)</text>
+<rect x="504" y="354" width="206" height="66" rx="8" fill="#f1f5f9" stroke="#64748b" stroke-width="1.4"/>
+<text x="607.0" y="376.5" font-size="13" font-weight="700" fill="#1f2937" text-anchor="middle">casework</text>
+<text x="607.0" y="393.5" font-size="11" font-weight="400" fill="#6b7280" text-anchor="middle">Maker–Checker dùng chung</text>
+<text x="607.0" y="408.5" font-size="11" font-weight="400" fill="#6b7280" text-anchor="middle">Điện về · Treo · Cắt treo</text>
+<rect x="722" y="354" width="198" height="66" rx="8" fill="#f1f5f9" stroke="#64748b" stroke-width="1.4"/>
+<text x="821.0" y="376.5" font-size="13" font-weight="700" fill="#1f2937" text-anchor="middle">monitoring</text>
+<text x="821.0" y="393.5" font-size="11" font-weight="400" fill="#6b7280" text-anchor="middle">RetryJob · RecoveryJob</text>
+<text x="821.0" y="408.5" font-size="11" font-weight="400" fill="#6b7280" text-anchor="middle">Inquiry · chuyển xử lý lại</text>
+<rect x="282" y="440" width="314" height="104" rx="8" fill="#e2e8f0" stroke="#334155" stroke-width="1.4"/>
+<text x="439.0" y="474.0" font-size="13" font-weight="700" fill="#1f2937" text-anchor="middle">payment (lõi miền)</text>
+<text x="439.0" y="491.0" font-size="11" font-weight="400" fill="#6b7280" text-anchor="middle">9 trạng thái · 4 chặng hạch toán</text>
+<text x="439.0" y="506.0" font-size="11" font-weight="400" fill="#6b7280" text-anchor="middle">PaymentStateMachine</text>
+<text x="439.0" y="521.0" font-size="11" font-weight="400" fill="#6b7280" text-anchor="middle">payment_events · work_cases (hồ sơ)</text>
+<rect x="608" y="440" width="312" height="104" rx="8" fill="#e2e8f0" stroke="#334155" stroke-width="1.4"/>
+<text x="764.0" y="474.0" font-size="13" font-weight="700" fill="#1f2937" text-anchor="middle">corebanking</text>
+<text x="764.0" y="491.0" font-size="11" font-weight="400" fill="#6b7280" text-anchor="middle">CoreBankingClient (HTTP)</text>
+<text x="764.0" y="506.0" font-size="11" font-weight="400" fill="#6b7280" text-anchor="middle">Resilience4j: circuit breaker,</text>
+<text x="764.0" y="521.0" font-size="11" font-weight="400" fill="#6b7280" text-anchor="middle">retry cho lời gọi đọc</text>
+<rect x="282" y="560" width="314" height="50" rx="8" fill="#f1f5f9" stroke="#64748b" stroke-width="1.4"/>
+<text x="439.0" y="582.0" font-size="13" font-weight="700" fill="#1f2937" text-anchor="middle">dashboard</text>
+<text x="439.0" y="599.0" font-size="11" font-weight="400" fill="#6b7280" text-anchor="middle">thống kê · đối soát TK TTTN</text>
+<rect x="608" y="560" width="312" height="50" rx="8" fill="#f1f5f9" stroke="#64748b" stroke-width="1.4"/>
+<text x="764.0" y="582.0" font-size="13" font-weight="700" fill="#1f2937" text-anchor="middle">report</text>
+<text x="764.0" y="599.0" font-size="11" font-weight="400" fill="#6b7280" text-anchor="middle">Excel streaming</text>
+<polyline points="400,338 400,352" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#ah)"/>
+<polyline points="504,387 494,387" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#ah)"/>
+<polyline points="722,387 712,387" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#ah)"/>
+<polyline points="387,420 387,438" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#ah)"/>
+<polyline points="470,420 470,430 700,430 700,438" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#ah)"/>
+<polyline points="439,560 439,546" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#ah)"/>
+<text x="601" y="625" font-size="10" font-weight="400" fill="#1f2937" text-anchor="start"></text>
+<rect x="1000" y="244" width="240" height="380" rx="10" fill="#fff7ed" stroke="#ea580c" stroke-width="1.6" stroke-dasharray="7 4"/>
+<text x="1120" y="268" font-size="14" font-weight="700" fill="#ea580c" text-anchor="middle">Mock T24</text>
+<text x="1120" y="285" font-size="10.5" font-weight="400" fill="#6b7280" text-anchor="middle">/mock-t24/api/** · package mockt24</text>
+<text x="1120" y="299" font-size="10.5" font-weight="400" fill="#6b7280" text-anchor="middle" font-style="italic">tách được thành app riêng</text>
+<rect x="1014" y="316" width="212" height="62" rx="8" fill="#ffffff" stroke="#ea580c" stroke-width="1.1"/>
+<text x="1120.0" y="343.5" font-size="12" font-weight="700" fill="#1f2937" text-anchor="middle">Tài khoản</text>
+<text x="1120.0" y="360.5" font-size="11" font-weight="400" fill="#6b7280" text-anchor="middle">KH · Nostro · TK TTTN · chờ hoàn trả</text>
+<rect x="1014" y="390" width="212" height="62" rx="8" fill="#ffffff" stroke="#ea580c" stroke-width="1.1"/>
+<text x="1120.0" y="417.5" font-size="12" font-weight="700" fill="#1f2937" text-anchor="middle">Hạch toán Nợ / Có</text>
+<text x="1120.0" y="434.5" font-size="11" font-weight="400" fill="#6b7280" text-anchor="middle">idempotent · khóa theo id</text>
+<rect x="1014" y="464" width="212" height="62" rx="8" fill="#ffffff" stroke="#ea580c" stroke-width="1.1"/>
+<text x="1120.0" y="491.5" font-size="12" font-weight="700" fill="#1f2937" text-anchor="middle">Inquiry</text>
+<text x="1120.0" y="508.5" font-size="11" font-weight="400" fill="#6b7280" text-anchor="middle">theo postingRef</text>
+<rect x="1014" y="538" width="212" height="62" rx="8" fill="#ffffff" stroke="#ea580c" stroke-width="1.1"/>
+<text x="1120.0" y="565.5" font-size="12" font-weight="700" fill="#1f2937" text-anchor="middle">Chế độ giả lập</text>
+<text x="1120.0" y="582.5" font-size="11" font-weight="400" fill="#6b7280" text-anchor="middle">ONLINE · SLOW · COB · TIMEOUT</text>
+<polyline points="920,492 998,492" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#ah)"/>
+<text x="959" y="482" font-size="10.5" font-weight="600" fill="#475569" text-anchor="middle">HTTP</text>
+<text x="959" y="510" font-size="10" font-weight="600" fill="#475569" text-anchor="middle">X-Internal-Key</text>
+<rect x="20" y="244" width="200" height="214" rx="10" fill="#ffffff" stroke="#334155" stroke-width="1.4"/>
+<text x="120" y="268" font-size="13" font-weight="700" fill="#1f2937" text-anchor="middle">4 kênh thanh toán</text>
+<text x="120" y="284" font-size="10.5" font-weight="400" fill="#6b7280" text-anchor="middle" font-style="italic">mock bằng Simulator</text>
+<rect x="34" y="296" width="172" height="32" rx="6" fill="#f1f5f9" stroke="#64748b" stroke-width="1.4"/>
+<text x="120.0" y="315.75" font-size="11.5" font-weight="400" fill="#1f2937" text-anchor="middle">CITAD HO  ·  text |</text>
+<rect x="34" y="335" width="172" height="32" rx="6" fill="#f1f5f9" stroke="#64748b" stroke-width="1.4"/>
+<text x="120.0" y="354.75" font-size="11.5" font-weight="400" fill="#1f2937" text-anchor="middle">CITAD HCM  ·  text |</text>
+<rect x="34" y="374" width="172" height="32" rx="6" fill="#f1f5f9" stroke="#64748b" stroke-width="1.4"/>
+<text x="120.0" y="393.75" font-size="11.5" font-weight="400" fill="#1f2937" text-anchor="middle">VCB  ·  JSON</text>
+<rect x="34" y="413" width="172" height="32" rx="6" fill="#f1f5f9" stroke="#64748b" stroke-width="1.4"/>
+<text x="120.0" y="432.75" font-size="11.5" font-weight="400" fill="#1f2937" text-anchor="middle">BIDV  ·  XML</text>
+<polyline points="220,309 280,309" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#ah)"/>
+<text x="224" y="301" font-size="10.5" font-weight="600" fill="#475569" text-anchor="start">A: HTTP</text>
+<rect x="20" y="500" width="200" height="90" rx="8" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.4" stroke-dasharray="6 4"/>
+<text x="120.0" y="526.5" font-size="13" font-weight="700" fill="#1f2937" text-anchor="middle">Kafka (Sprint 5)</text>
+<text x="120.0" y="543.5" font-size="11" font-weight="400" fill="#6b7280" text-anchor="middle">clearing.incoming.raw</text>
+<text x="120.0" y="558.5" font-size="11" font-weight="400" fill="#6b7280" text-anchor="middle">clearing.case.approve</text>
+<text x="120.0" y="573.5" font-size="11" font-weight="400" fill="#6b7280" text-anchor="middle">+ Dead Letter Topic</text>
+<polyline points="120,458 120,498" fill="none" stroke="#7c3aed" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#ahd)"/>
+<text x="127" y="483" font-size="10.5" font-weight="600" fill="#475569" text-anchor="start">B: publish</text>
+<polyline points="220,537 238,537 238,330 280,330" fill="none" stroke="#7c3aed" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#ahd)"/>
+<polyline points="220,562 244,562 244,346 607,346 607,352" fill="none" stroke="#7c3aed" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#ahd)"/>
+<text x="614" y="350" font-size="10.5" font-weight="600" fill="#7c3aed" text-anchor="start">duyệt lô</text>
+<rect x="380" y="684" width="760" height="124" rx="14" fill="#ecfdf5" stroke="#059669" stroke-width="1.6"/>
+<ellipse cx="760" cy="684" rx="380" ry="10" fill="#ecfdf5" stroke="#059669" stroke-width="1.6"/>
+<text x="400" y="714" font-size="13.5" font-weight="700" fill="#059669" text-anchor="start">PostgreSQL 16 + Flyway</text>
+<rect x="400" y="724" width="450" height="70" rx="8" fill="#ffffff" stroke="#059669" stroke-width="1.1"/>
+<text x="625.0" y="748.0" font-size="12" font-weight="700" fill="#1f2937" text-anchor="middle">schema clearing</text>
+<text x="625.0" y="765.0" font-size="11" font-weight="400" fill="#6b7280" text-anchor="middle">incoming_payments · payment_events</text>
+<text x="625.0" y="780.0" font-size="11" font-weight="400" fill="#6b7280" text-anchor="middle">work_cases · approval_batches · users / roles</text>
+<rect x="866" y="724" width="256" height="70" rx="8" fill="#ffffff" stroke="#059669" stroke-width="1.1"/>
+<text x="994.0" y="748.0" font-size="12" font-weight="700" fill="#1f2937" text-anchor="middle">schema t24</text>
+<text x="994.0" y="765.0" font-size="11" font-weight="400" fill="#6b7280" text-anchor="middle">accounts (4 loại TK)</text>
+<text x="994.0" y="780.0" font-size="11" font-weight="400" fill="#6b7280" text-anchor="middle">ledger_entries (Nợ / Có)</text>
+<polyline points="600,624 600,722" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#ah)"/>
+<text x="608" y="668" font-size="10.5" font-weight="600" fill="#475569" text-anchor="start">JDBC</text>
+<polyline points="1100,624 1100,722" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#ah)"/>
+<text x="1108" y="668" font-size="10.5" font-weight="600" fill="#475569" text-anchor="start">JDBC</text>
+<rect x="20" y="700" width="200" height="105" rx="8" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.4" stroke-dasharray="6 4"/>
+<text x="120.0" y="727.0" font-size="13" font-weight="700" fill="#1f2937" text-anchor="middle">Redis (Sprint 5)</text>
+<text x="120.0" y="744.0" font-size="11" font-weight="400" fill="#6b7280" text-anchor="middle">chặn trùng sớm</text>
+<text x="120.0" y="759.0" font-size="11" font-weight="400" fill="#6b7280" text-anchor="middle">khóa mềm hồ sơ</text>
+<text x="120.0" y="774.0" font-size="11" font-weight="400" fill="#6b7280" text-anchor="middle">cache dashboard</text>
+<text x="120.0" y="789.0" font-size="11" font-weight="400" fill="#6b7280" text-anchor="middle">khóa scheduler (ShedLock)</text>
+<polyline points="320,624 320,660 120,660 120,698" fill="none" stroke="#7c3aed" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#ahd)"/>
+<line x1="400" y1="838" x2="436" y2="838" stroke="#475569" stroke-width="1.6" marker-end="url(#ah)"/>
+<text x="444" y="842" font-size="11" font-weight="400" fill="#6b7280" text-anchor="start">Sprint 1–4</text>
+<line x1="530" y1="838" x2="566" y2="838" stroke="#7c3aed" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#ahd)"/>
+<text x="574" y="842" font-size="11" font-weight="400" fill="#6b7280" text-anchor="start">Sprint 5 (Kafka, Redis)</text>
+<rect x="730" y="830" width="30" height="16" rx="3" fill="#fff7ed" stroke="#ea580c" stroke-dasharray="5 3"/>
+<text x="768" y="842" font-size="11" font-weight="400" fill="#6b7280" text-anchor="start">ranh giới tách được (P1)</text>
+<rect x="930" y="830" width="30" height="16" rx="3" fill="#e2e8f0" stroke="#334155"/>
+<text x="968" y="842" font-size="11" font-weight="400" fill="#6b7280" text-anchor="start">lõi dùng chung</text>
+<metadata><c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYTowYWEyZWVjNi02YmNlLTQyYWYtYjM3NC1mN2ZjZGQ3ZjI0YTEAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaKdyrxvck7zQj2hyx2/UEw4AAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDpjNzEwZGY3Yy02Mzk0LTQxZDItYTNhYi0yOWMyNDk3YjcxMzlscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNoH07PHpMRqA5oU2s0RM3bDwAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFggLG1n7d/9lXKbakIpV6tdBEfcqLJeCK1P07V/wh+Dvr2kZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaP+BFFfFNAwUYtfQDwsUUjAAAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRMAAAAAAAAAAAAAAAAZGhhc2hYIP0FcTRvdL1V1VbcbsY3KBVRF5/FVbHSEFMARV48tVtXZG5hbWVuanVtYmYgbWFuaWZlc3RqZXhjbHVzaW9uc4GiZXN0YXJ0GUE2Zmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOjBhYTJlZWM2LTZiY2UtNDJhZi1iMzc0LWY3ZmNkZDdmMjRhMS9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOjIxOGJjMGI3LWUxYTMtNDNiMi04M2ZmLWVjMDU2ZDMwY2FjNHJjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCAsbWft3/2VcptqQilXq10ER9yosl4IrU/TtX/CH4O+vaJjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFgg2gJmn9hyRFJM93QX0UT1MKbRcoh0VlkFtfDiUUMN8IKiY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFgg8lpHt2KOAvKfVtIpA1VwfAoctMvK86IX7riANAkFWgZ0Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQGg6L0zfQo0ui1tzGnzzBOcxCalJURPk36DhcsV2bGJt6OJYRT6pfpdih2f7AAn+W6ZZ4Tt6X/x5le9hOypyg/A=</c2pa:manifest></metadata></svg>
