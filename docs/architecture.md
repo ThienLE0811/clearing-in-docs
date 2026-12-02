@@ -143,43 +143,58 @@ flowchart TB
 
 Các khối chạy được độc lập (process hoặc kho dữ liệu).
 
+> **Từ buổi 70 (Sprint 8, ADR 0010):** `clearing-app` và `t24-service` là **hai process riêng**, mỗi process một database riêng. **Từ buổi 76 (Sprint 9, ADR 0011):** thêm `gateway` — một cổng vào duy nhất cho Angular, đứng trước `clearing-app` (định tuyến `/api/**`, CORS, truyền `X-Correlation-Id`). Sơ đồ dưới đây mô tả trạng thái hiện tại; trạng thái trước buổi 70 (một JVM, một DB hai schema) và trước buổi 76 (Angular gọi thẳng `clearing-app`) chỉ còn là lịch sử, xem ADR 0009/0010/0011.
+
 ```mermaid
 flowchart TB
     U(["Người dùng<br/>trình duyệt"])
-    SIM(["Simulator<br/>trong app, màn hình Điện về"])
+    SIM(["Simulator<br/>trong clearing-app, màn hình Điện về"])
 
     SPA["Angular SPA<br/>NG-ZORRO, :4200"]
 
-    subgraph JVM["Spring Boot app — 1 JVM, :8080"]
+    subgraph GWJVM["gateway — JVM riêng (WebFlux), :8000"]
+        GW["Gateway<br/>/api/** → clearing-app · CORS · X-Correlation-Id"]
+    end
+    subgraph APPJVM["clearing-app — JVM riêng, :8080"]
         APP["Clearing In<br/>/api/**  ·  JWT"]
+    end
+    subgraph T24JVM["t24-service — JVM riêng, :8090"]
         MT["Mock T24<br/>/mock-t24/api/**  ·  X-Internal-Key"]
     end
 
-    PG[("PostgreSQL 16<br/>schema clearing  ·  schema t24")]
+    PGC[("PostgreSQL 16<br/>clearing_in, schema clearing<br/>:5432")]
+    PGT[("PostgreSQL 16<br/>t24db, schema t24<br/>:5433")]
     KF[["Kafka (Sprint 5)<br/>clearing.incoming.raw + DLT"]]
     RD[("Redis (Sprint 5)<br/>chống trùng sớm, khóa mềm, cache")]
+    JG[["Jaeger (Sprint 8, profile ms)<br/>trace ingest → STP → T24"]]
 
     U --> SPA
-    SPA -->|"HTTP JSON + Bearer"| APP
+    SPA -->|"HTTP JSON + Bearer<br/>(buổi 76: qua gateway, không gọi thẳng :8080 nữa)"| GW
+    GW -->|"HTTP, chuyển tiếp X-Correlation-Id"| APP
     SIM -.->|"giai đoạn A: gọi thẳng"| APP
     SIM -.->|"giai đoạn B: publish"| KF
     KF -.->|"consumer, manual ack"| APP
-    APP -->|"HTTP localhost<br/>CoreBankingClient"| MT
-    APP -->|"JDBC, schema clearing"| PG
-    MT -->|"JDBC, schema t24"| PG
+    APP -->|"HTTP qua mạng<br/>CoreBankingClient, X-Internal-Key"| MT
+    APP -->|"HTTP<br/>T24HealthIndicator"| MT
+    APP -->|"JDBC"| PGC
+    MT -->|"JDBC"| PGT
     APP -.-> RD
+    APP -.->|"OTLP"| JG
+    MT -.->|"OTLP"| JG
 ```
 
-**Vì sao Mock T24 chạy chung JVM nhưng vẫn gọi qua HTTP?** Để timeout, connection refused, latency xảy ra **thật** ở tầng HTTP client, và để tách ra app riêng chỉ bằng đổi `clearing.t24.base-url`. Hai schema riêng + quy tắc ArchUnit đảm bảo Clearing In không "đi tắt" vào bảng của T24 (P1, ADR 0001).
+**Vì sao `CoreBankingClient` luôn gọi qua HTTP, kể cả khi còn chung JVM (trước buổi 70)?** Để timeout, connection refused, latency xảy ra **thật** ở tầng HTTP client ngay từ đầu, và để tách ra process riêng chỉ bằng đổi `clearing.t24.base-url` — không phải viết lại code gọi T24. DB riêng (không còn là schema riêng trong cùng instance) + quy tắc ArchUnit R1 đảm bảo `clearing-app` không "đi tắt" vào dữ liệu của T24 (P1, ADR 0001, ADR 0010).
 
 | Container | Công nghệ | Trách nhiệm | Dữ liệu sở hữu | Có từ |
 |---|---|---|---|---|
 | Angular SPA | Angular standalone, NG-ZORRO | 6 menu theo vai trò (Dashboard, Điện về, Treo, Cắt treo, Monitoring, Báo cáo); không chứa nghiệp vụ | Không (chỉ token JWT trong `sessionStorage`) | S1 |
-| Clearing In | Spring Boot (Web, Security, Data JPA, Actuator) | Nhận điện, STP, Điện về, Treo, Cắt treo (Maker–Checker), monitoring, dashboard, báo cáo | Schema `clearing` | S1 |
-| Mock T24 | Package `mockt24` trong cùng JVM | Nguồn sự thật về **số dư và bút toán**; giả lập lỗi | Schema `t24` | S2 |
-| PostgreSQL | PostgreSQL 16 + Flyway | Lưu trữ bền vững, ràng buộc toàn vẹn (UNIQUE, CHECK, partial index) | 2 schema tách biệt | S1 |
+| `gateway` | Spring Cloud Gateway (WebFlux, reactive) | Một cổng vào cho Angular: định tuyến `/api/**` sang `clearing-app`, CORS, truyền `X-Correlation-Id`, timeout theo route | Không (stateless, không DB) | S9 (buổi 76) |
+| `clearing-app` | Spring Boot (Web, Security, Data JPA, Actuator) | Nhận điện, STP, Điện về, Treo, Cắt treo (Maker–Checker), monitoring, dashboard, báo cáo | DB `clearing_in`, schema `clearing` | S1 (process riêng từ S8) |
+| `t24-service` | Spring Boot, đóng gói `mockt24` | Nguồn sự thật về **số dư và bút toán**; giả lập lỗi | DB `t24db`, schema `t24` | S2 (process riêng từ S8) |
+| PostgreSQL ×2 | PostgreSQL 16 + Flyway, 2 instance | Lưu trữ bền vững, ràng buộc toàn vẹn (UNIQUE, CHECK, partial index) | Mỗi instance migration riêng (`clearing-app` quản lý schema `clearing`, `t24-service` quản lý schema `t24`) | S1 (tách instance từ S8) |
 | Kafka | Apache Kafka KRaft, 1 broker | Đệm bản tin vào, DLT cho bản tin hỏng | Không là nguồn sự thật | S5 |
 | Redis | Redis 7 | Tăng tốc / khóa mềm; **mất Redis không được làm sai dữ liệu** | Không là nguồn sự thật | S5 |
+| Jaeger | `jaegertracing/all-in-one`, profile `ms` | Thu thập trace phân tán qua OTLP, xem trên UI `:16686` | Không là nguồn sự thật | S8 (buổi 65) |
 
 
 ---
@@ -276,8 +291,8 @@ Các thành phần quan trọng:
 | Hồ sơ xử lý (Điện về, Treo, Cắt treo) | `clearing.work_cases` | Redis `lock:case:*` (khóa mềm) | Trạng thái quy trình và kết quả T24 tách riêng |
 | Tra soát điện đã hạch toán | `clearing.payment_investigations` (V8) | Event `INVESTIGATION_*` trong `payment_events` | Không có kết quả T24; xóa mềm (ADR 0016) |
 | Người dùng, vai trò | `clearing.users`, `roles`, `user_roles` | Claim trong JWT (30 phút) | Dựng menu theo vai trò |
-| Số dư, bút toán | `t24.accounts`, `t24.ledger_entries` | `t24_ref`, `suspense_t24_ref` trên điện; `t24_ref` trên hồ sơ | Liên kết **logic** qua `posting_ref`, không khóa ngoại |
-| TK hạch toán theo kênh (Nostro / TTTN / chờ hoàn trả) | `clearing.posting_accounts` (V7, có `effective_from` / `effective_to`) | Cache `parameters` (30 giây); TK thật trong `t24.accounts` (seed `V3__t24_tables.sql`) | Trước V7 nằm ở `application.yml`. `PostingAccountValidator` kiểm lúc khởi động (G5) |
+| Số dư, bút toán | `t24.accounts`, `t24.ledger_entries` — **DB `t24db` riêng, sở hữu bởi `t24-service`** từ buổi 70 (ADR 0010); trước đó là schema `t24` trong cùng DB `clearing_in` | `t24_ref`, `suspense_t24_ref` trên điện; `t24_ref` trên hồ sơ | Liên kết **logic** qua `posting_ref`, không khóa ngoại — từ buổi 70 còn không khóa ngoại được về mặt vật lý (DB khác), chỉ đọc được qua `CoreBankingClient` (HTTP), không bao giờ JOIN SQL |
+| TK hạch toán theo kênh (Nostro / TTTN / chờ hoàn trả) | `clearing.posting_accounts` (V7, có `effective_from` / `effective_to`) | Cache `parameters` (30 giây); TK thật trong `t24.accounts` của `t24db` (seed `V1__t24_tables.sql`, chuyển dữ liệu dev qua `infra/migrate-t24-db.ps1`/`.sh` ở buổi 70) | Trước V7 nằm ở `application.yml`. `PostingAccountValidator` kiểm lúc khởi động (G5) |
 | Tham số kiểm tra điện, convert tên, black list | `clearing.validation_parameters`, `name_convert_rules`, `blacklist_entries` (V7) | Cache `parameters` (30 giây) | Trước V7 viết cứng trong `FormatRule`, `AccountTypeRule`, `NameNormalizer` |
 | Đề xuất / nhật ký thay đổi tham số | `clearing.parameter_changes` (V7) | — | Vừa là hàng chờ duyệt vừa là nhật ký (`old_value` / `new_value` JSON) |
 | Bản tin gốc | `incoming_payments.raw_message` | Kafka topic (tạm thời) | Không bao giờ sửa; Điện về sửa trên `credit_*`, `posting_narrative` |
@@ -443,41 +458,70 @@ Các điểm dưới đây master plan chưa nói rõ; tài liệu này chốt c
 
 ## 7. Góc nhìn triển khai
 
-Môi trường duy nhất là **máy cá nhân**. Hạ tầng chạy bằng Docker Compose; backend và frontend chạy trực tiếp từ IDE / terminal.
+Môi trường duy nhất là **máy cá nhân**. Hạ tầng (Postgres ×2, Redis, Kafka, Jaeger) chạy bằng Docker Compose. Hai cách chạy backend tồn tại song song (ADR 0009 Quyết định 10 — "phân rã service không đồng nghĩa với topology đóng gói"), chọn tùy mục đích:
+
+- **Chạy trực tiếp từ IDE / terminal (giai đoạn 1 và phát triển hàng ngày của giai đoạn 2):** `t24-service`, `clearing-app` và (từ buổi 76) `gateway` là ba process Java riêng trên cùng máy, mỗi process một `mvnw spring-boot:run`, nói chuyện qua `localhost`.
+- **`docker compose --profile ms` (buổi 71 trở đi, dùng để kiểm chứng "nhiều process thật", demo, system test):** cả ba app build image từ cùng `Dockerfile` (`ARG MODULE` chọn jar), chạy trong container riêng, cộng thêm Jaeger để xem trace phân tán.
 
 ```mermaid
 flowchart LR
     subgraph RUN["Chạy trực tiếp từ IDE / terminal"]
         direction TB
         NG["Angular dev server<br/>:4200"]
-        BE["Spring Boot app :8080<br/>/api/**<br/>/mock-t24/api/**<br/>/actuator/**"]
-        NG -->|"HTTP + Bearer, CORS"| BE
+        GWAPP["gateway :8000<br/>/api/** → clearing-app"]
+        T24APP["t24-service :8090<br/>/mock-t24/api/**<br/>/actuator/**"]
+        COREAPP["clearing-app :8080<br/>/api/**<br/>/actuator/**"]
+        NG -->|"HTTP + Bearer, CORS<br/>(buổi 76: qua gateway)"| GWAPP
+        GWAPP -->|"HTTP, X-Correlation-Id"| COREAPP
+        COREAPP -->|"HTTP, X-Internal-Key<br/>CoreBankingClient + T24HealthIndicator"| T24APP
     end
-    subgraph DC["Docker Compose"]
+    subgraph DC["Docker Compose (infra/docker-compose.yml)"]
         direction TB
-        PG[("postgres:16 · :5432<br/>profile core, full")]
+        PGC[("postgres:16 · clearing_in · :5432<br/>profile core, full, ms")]
+        PGT[("postgres:16 · t24db · :5433<br/>profile core, full, ms")]
         RD[("redis:7 · :6379<br/>profile full")]
         KF[["Kafka KRaft · :9092<br/>profile full"]]
         KUI["kafka-ui · :8081<br/>profile full"]
+        JG[["Jaeger all-in-one · UI :16686<br/>OTLP :4317/:4318 · profile ms"]]
+        T24C["t24-service container · :8090<br/>profile ms"]
+        COREC["clearing-app container · :8080<br/>profile ms"]
+        GWC["gateway container · :8000<br/>profile ms"]
     end
-    BE --> PG
-    BE -.-> RD
-    BE -.-> KF
+    COREAPP --> PGC
+    T24APP --> PGT
+    COREAPP -.-> RD
+    COREAPP -.-> KF
     KUI -.-> KF
+    COREC --> PGC
+    T24C --> PGT
+    GWC -->|"HTTP, X-Correlation-Id"| COREC
+    COREC -->|"HTTP, X-Internal-Key"| T24C
+    COREC -.->|"OTLP"| JG
+    T24C -.->|"OTLP"| JG
 ```
 
 | Profile | Lệnh | Dùng ở | `clearing.ingest.mode` |
 |---|---|---|---|
-| `core` | `docker compose --profile core up -d` | Sprint 1–4, Sprint 6, demo bản lõi | `direct` |
+| `core` | `docker compose --profile core up -d` | Sprint 1–4, Sprint 6, demo bản lõi; dựng `postgres` (`clearing_in`) **và** `postgres-t24` (`t24db`) từ buổi 69, các process chạy trực tiếp bằng `mvnw spring-boot:run` | `direct` |
 | `full` | `docker compose --profile full up -d` | Sprint 5 trở đi | `direct` hoặc `kafka` |
+| `ms` | `docker compose --profile ms up -d` (dựng `t24-service`, `clearing-app` **và** `gateway` làm container, kèm Jaeger) | Buổi 65 trở đi: tracing phân tán (`sampling.probability=1.0`); buổi 71 trở đi: toàn hệ nhiều process đóng gói container, dùng để kiểm chứng/demo thay vì chạy `mvnw spring-boot:run` trên host; buổi 76: thêm `gateway` làm cổng vào duy nhất | `direct` |
 
 | Cấu hình nhạy cảm | Biến môi trường | Mặc định dev | Ghi chú |
 |---|---|---|---|
 | Khóa ký JWT | `JWT_SECRET` | chuỗi dev 32 byte | Không commit giá trị thật |
-| Khóa nội bộ gọi Mock T24 | `T24_INTERNAL_KEY` | `dev-internal-key` | Header `X-Internal-Key` |
+| Khóa nội bộ gọi Mock T24 (phía `clearing-app`) | `T24_INTERNAL_KEY` | `dev-internal-key` | Header `X-Internal-Key`, gửi bởi `CoreBankingClient` |
+| Khóa nội bộ gọi Mock T24 (phía `t24-service`) | `T24_SERVICE_INTERNAL_KEY` | `dev-internal-key` | Từ buổi 71 (ADR 0010): tên biến khác nhau ở hai phía, **giá trị bắt buộc phải khớp** (shared secret tĩnh, chưa đổi sang OAuth2 — xem ADR 0010) |
+| Đích định tuyến của gateway | `CLEARING_APP_URL` | `http://localhost:8080` | Buổi 76: trong `docker compose --profile ms` đổi thành `http://clearing-app:8080` (tên service trong mạng Docker) |
+| Origin Angular được phép qua CORS | `CORS_ALLOWED_ORIGINS` | `http://localhost:4200` | Buổi 76: dời từ `clearing-app` lên `gateway` — chỉ gateway còn khai CORS |
 | TK nội bộ theo kênh | — (từ V7 không còn ở cấu hình) | 12 TK seed trong `V7__system_parameters.sql` | Đổi qua menu Quản trị tham số, không cần khởi động lại; thiếu kênh / vai trò nào → app không khởi động (G5) |
 
-**Kiểm thử** dùng Testcontainers: một container PostgreSQL dùng chung cho toàn bộ integration test; Kafka container chỉ cho test Sprint 5. Mock T24 chạy thật trong cùng Spring context ở cổng ngẫu nhiên.
+**Kiểm thử** dùng Testcontainers: một container PostgreSQL (`clearing_in`) dùng chung cho toàn bộ integration test của `clearing-app`; Kafka container chỉ cho test Sprint 5. Từ buổi 70, `t24-service` **không còn chạy trong cùng Spring context** — `T24TestServer` khởi động nó như một tiến trình con thật (JAR riêng), nói qua HTTP tới một `t24db` Testcontainers riêng; test tích hợp của `clearing-app` vì vậy đã là một dạng test 2-process thu nhỏ, không phải chỉ test một monolith.
+
+**Contract test (T28, buổi 66):** `t24-service` là provider verifier (10 contract Groovy, MockMvc trên context riêng); `clearing-app` là consumer, dùng stub WireMock sinh từ chính contract đó (`spring-cloud-starter-contract-stub-runner`) — không gọi `t24-service` thật, bổ sung cho test tích hợp chạy T24 thật.
+
+**System test hộp đen** (module `system-tests`, buổi 67–68, T1/T2/T11/T13/T19/T24/T25/T44): tách khỏi reactor của pom cha và khỏi `infra/docker-compose.yml` — có `docker-compose.system-test.yml` riêng (build 2 image từ cùng `Dockerfile` ở gốc repo, `ARG MODULE` chọn `t24-service` hay `clearing-app`, trên Postgres sạch), dựng qua Testcontainers `ComposeContainer`. Chỉ gọi `/api/**`/`/mock-t24/api/**` qua HTTP, không import code `clearing-app`/`mockt24`/`common`. Chạy bằng một lệnh riêng, không lẫn vào `./mvnw test` ở gốc: `./mvnw -f system-tests/pom.xml test` (Windows: `mvnw.cmd -f system-tests\pom.xml test`). Lần chạy đầy đủ gần nhất (buổi 68, khi `t24-service` đã tách hẳn thành process riêng): 9 test xanh, 2 phút 37 giây.
+
+**Baseline hiệu năng** (`infra/baseline/run-baseline.sh`, buổi 63 và 73): bắn 1.000 điện `VALID` qua `clearing-app`, đo thông lượng và p95 độ trễ, đối chiếu bút toán ở `t24db` (biến `PGC_T24`, lọc theo mốc `posted_at` — không còn `JOIN` được bằng một câu SQL như bản lõi một DB). Kết quả ghi ở `docs/baseline.md`: bản lõi một JVM (buổi 63) ~53.6 điện/giây, p95 4.1s; hệ hai process trong Docker (buổi 73) ~22.3 điện/giây, p95 10.9s — xấu đi rõ nhưng không vọt bất thường, đúng dự đoán khi tách (ADR 0009: mục tiêu là học, không phải throughput).
 
 ---
 
