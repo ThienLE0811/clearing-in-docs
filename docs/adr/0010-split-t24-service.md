@@ -72,4 +72,18 @@ Lý do chưa đổi sang OAuth2 client credentials (clearing-app xin access toke
 - Thông lượng và độ trễ xấu đi rõ rệt sau khi tách (`docs/baseline.md`: ~53.6 → ~22.3 điện/giây, p95 4.1s → 10.9s ở buổi 73) — đúng dự đoán của ADR 0009 (động cơ tách là học, không phải hiệu năng) nhưng cần nói rõ con số này khi trình bày dự án, không che giấu.
 - Script đo đạc và đối soát ngoài ứng dụng (baseline, không phải code production) phải tự so khớp giữa hai kết nối JDBC theo mốc thời gian thay vì JOIN — thêm một chỗ có thể sai nếu đồng hồ hai container lệch; chấp nhận vì chỉ dùng để đo, không phải đường đi của tiền thật (đường đó luôn qua `CoreBankingClient`/HTTP, P8 giữ nguyên).
 - Shared secret tĩnh là nợ kỹ thuật đã biết, không phải bị bỏ sót — điều kiện để trả nợ đã ghi ở Quyết định 2; không tự ý đổi khi chưa tới điều kiện đó.
-- Khi `gateway` tách ở Sprint 9, cần xác nhận lại `T24HealthIndicator` vẫn gọi thẳng `t24-service` (không qua gateway) — gọi qua gateway cho một health check nội bộ là một lớp gián tiếp không cần thiết.
+- Khi `gateway` tách ở Sprint 9, cần xác nhận lại `T24HealthIndicator` vẫn gọi thẳng `t24-service` (không qua gateway) — gọi qua gateway cho một health check nội bộ là một lớp gián tiếp không cần thiết. *(Đã đúng sau Sprint 9: gateway chỉ định tuyến `/api/**`, không đứng trước `/mock-t24/api/**` hay `/actuator/**` của `t24-service` — ADR 0011.)*
+
+## Bổ sung — buổi 81 (03/12/2026): caller nội bộ thứ hai
+
+Điều kiện xem lại ở Quyết định 2 đã tới **sớm hơn dự kiến** (Sprint 10 thay vì Sprint 11): Simulator chuyển sang `ingest-service` (ADR 0012, câu hỏi Q1) mà vẫn cần `GET /mock-t24/api/admin/accounts` để chọn TK hợp lệ / khóa / đóng cho từng kịch bản. `ingest-service` thành caller nội bộ thứ hai của `t24-service`.
+
+**Quyết định (người học đã chốt):** chưa đổi sang OAuth2 client credentials. Đổi từ **một** khóa dùng chung sang **mỗi caller một khóa riêng**:
+
+- `t24-service` nhận một tập khóa, mỗi khóa gắn tên caller (ví dụ `clearing-core`, `ingest-service`). Request khớp khóa nào thì log và trace ghi tên caller đó.
+- Mỗi caller chỉ giữ khóa của mình. Lộ khóa của `ingest-service` thì thu hồi đúng khóa đó, `clearing-core` không bị ảnh hưởng.
+- Chưa phân quyền theo endpoint. `ingest-service` về nguyên tắc chỉ cần đọc danh sách TK, nhưng giới hạn quyền theo caller là bước tiếp theo: làm khi có caller cần quyền **khác hẳn**, hoặc khi giới hạn bằng khóa không đủ nữa — lúc đó mới cân nhắc OAuth2 với scope.
+
+**Vì sao vẫn chưa OAuth2:** hai caller cùng nằm trong mạng tin cậy, cùng do một người vận hành. Rủi ro thực tế lúc này là "không biết ai gọi" và "lộ một khóa thì phải đổi ở mọi nơi" — khóa theo caller đã giải quyết cả hai, không cần dựng authorization server.
+
+Thực hiện ở buổi 82 (cùng lúc dựng `ingest-service`). Điều kiện xem lại lần tới: `reporting-service` (Sprint 11) gọi `t24-service` để lấy số dư (§12.2), hoặc cần giới hạn endpoint theo caller.

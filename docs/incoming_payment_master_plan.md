@@ -1928,6 +1928,7 @@ Các giá trị `clearing.*` được bind vào `@ConfigurationProperties` dạn
 | `INVALID_CREDIT_ACCOUNT` | 400 | M5: TK đích không tồn tại / không `ACTIVE` / không phải TK KH |
 | `BATCH_NOT_FOUND` | 404 | Lô duyệt không tồn tại hoặc không phải của người gọi ([§6.8](#68-duyệt-theo-lô-sprint-5)) |
 | `INTERNAL_ERROR` | 500 | Còn lại (không lộ stack trace) |
+| `TOO_MANY_REQUESTS` | 429 | Giai đoạn 2, buổi 78 (T33): **gateway** chặn `/api/simulator/**` vượt ngưỡng (`RequestRateLimiter` + Redis, bucket theo người dùng; mặc định 2 request/giây, dồn tối đa 10). Kèm header `Retry-After: 1` và `X-RateLimit-*`; request bị chặn không tới `clearing-app`. Redis lỗi thì gateway fail-open, không bao giờ trả mã này |
 | `T24_UNAVAILABLE` | 503 | `T24UnavailableException` thoát ra tới controller (T24 lỗi COB / không phục vụ / circuit breaker "t24" đang mở) — buổi 42 (B3), trước đó bị `GlobalExceptionHandler.handleUnexpected` bắt nhầm và trả 500 |
 
 Khi duyệt theo lô, các mã lỗi nghiệp vụ của từng hồ sơ (`CONCURRENT_MODIFICATION`, `SELF_APPROVAL_NOT_ALLOWED`…) không trả về qua HTTP mà ghi vào `approval_batch_items.result_code`.

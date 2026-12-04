@@ -143,7 +143,7 @@ flowchart TB
 
 Các khối chạy được độc lập (process hoặc kho dữ liệu).
 
-> **Từ buổi 70 (Sprint 8, ADR 0010):** `clearing-app` và `t24-service` là **hai process riêng**, mỗi process một database riêng. **Từ buổi 76 (Sprint 9, ADR 0011):** thêm `gateway` — một cổng vào duy nhất cho Angular, đứng trước `clearing-app` (định tuyến `/api/**`, CORS, truyền `X-Correlation-Id`). Sơ đồ dưới đây mô tả trạng thái hiện tại; trạng thái trước buổi 70 (một JVM, một DB hai schema) và trước buổi 76 (Angular gọi thẳng `clearing-app`) chỉ còn là lịch sử, xem ADR 0009/0010/0011.
+> **Từ buổi 70 (Sprint 8, ADR 0010):** `clearing-app` và `t24-service` là **hai process riêng**, mỗi process một database riêng. **Từ Sprint 9 (buổi 76–79, ADR 0011):** thêm `gateway` — một cổng vào duy nhất cho Angular, đứng trước `clearing-app`: định tuyến `/api/**`, CORS, truyền `X-Correlation-Id`, xác thực JWT RS256 qua JWKS của `clearing-app` (lớp 1; `clearing-app` vẫn tự xác thực và phân quyền — lớp 2), rate limit Simulator bằng Redis, retry chỉ GET khi lỗi kết nối. Sơ đồ dưới đây mô tả trạng thái hiện tại; trạng thái trước buổi 70 (một JVM, một DB hai schema) và trước buổi 76 (Angular gọi thẳng `clearing-app`, JWT HS256) chỉ còn là lịch sử, xem ADR 0009/0010/0011.
 
 ```mermaid
 flowchart TB
@@ -153,10 +153,10 @@ flowchart TB
     SPA["Angular SPA<br/>NG-ZORRO, :4200"]
 
     subgraph GWJVM["gateway — JVM riêng (WebFlux), :8000"]
-        GW["Gateway<br/>/api/** → clearing-app · CORS · X-Correlation-Id"]
+        GW["Gateway<br/>/api/** → clearing-app · CORS · X-Correlation-Id<br/>xác thực JWT RS256 (lớp 1) · rate limit Simulator · retry GET"]
     end
     subgraph APPJVM["clearing-app — JVM riêng, :8080"]
-        APP["Clearing In<br/>/api/**  ·  JWT"]
+        APP["Clearing In<br/>/api/** · ký JWT RS256 · /.well-known/jwks.json<br/>xác thực lại + @PreAuthorize (lớp 2)"]
     end
     subgraph T24JVM["t24-service — JVM riêng, :8090"]
         MT["Mock T24<br/>/mock-t24/api/**  ·  X-Internal-Key"]
@@ -165,12 +165,14 @@ flowchart TB
     PGC[("PostgreSQL 16<br/>clearing_in, schema clearing<br/>:5432")]
     PGT[("PostgreSQL 16<br/>t24db, schema t24<br/>:5433")]
     KF[["Kafka (Sprint 5)<br/>clearing.incoming.raw + DLT"]]
-    RD[("Redis (Sprint 5)<br/>chống trùng sớm, khóa mềm, cache")]
+    RD[("Redis (Sprint 5)<br/>chống trùng sớm, khóa mềm, cache<br/>+ rate limit của gateway (Sprint 9)")]
     JG[["Jaeger (Sprint 8, profile ms)<br/>trace ingest → STP → T24"]]
 
     U --> SPA
     SPA -->|"HTTP JSON + Bearer<br/>(buổi 76: qua gateway, không gọi thẳng :8080 nữa)"| GW
-    GW -->|"HTTP, chuyển tiếp X-Correlation-Id"| APP
+    GW -->|"HTTP, chuyển tiếp Bearer + X-Correlation-Id"| APP
+    GW -->|"GET /.well-known/jwks.json<br/>(khóa công khai, có cache)"| APP
+    GW -.->|"token bucket theo user,<br/>Redis lỗi thì cho qua"| RD
     SIM -.->|"giai đoạn A: gọi thẳng"| APP
     SIM -.->|"giai đoạn B: publish"| KF
     KF -.->|"consumer, manual ack"| APP
@@ -188,12 +190,12 @@ flowchart TB
 | Container | Công nghệ | Trách nhiệm | Dữ liệu sở hữu | Có từ |
 |---|---|---|---|---|
 | Angular SPA | Angular standalone, NG-ZORRO | 6 menu theo vai trò (Dashboard, Điện về, Treo, Cắt treo, Monitoring, Báo cáo); không chứa nghiệp vụ | Không (chỉ token JWT trong `sessionStorage`) | S1 |
-| `gateway` | Spring Cloud Gateway (WebFlux, reactive) | Một cổng vào cho Angular: định tuyến `/api/**` sang `clearing-app`, CORS, truyền `X-Correlation-Id`, timeout theo route | Không (stateless, không DB) | S9 (buổi 76) |
-| `clearing-app` | Spring Boot (Web, Security, Data JPA, Actuator) | Nhận điện, STP, Điện về, Treo, Cắt treo (Maker–Checker), monitoring, dashboard, báo cáo | DB `clearing_in`, schema `clearing` | S1 (process riêng từ S8) |
+| `gateway` | Spring Cloud Gateway (WebFlux, reactive), OAuth2 Resource Server | Một cổng vào cho Angular: định tuyến `/api/**` sang `clearing-app`, CORS, truyền `X-Correlation-Id`, timeout theo route; xác thực JWT RS256 qua JWKS (401 ngay tại rìa, không phân quyền theo vai trò); rate limit `/api/simulator/**` (429); retry chỉ GET khi lỗi kết nối | Không (stateless, không DB; bucket rate limit ở Redis) | S9 (buổi 76–78) |
+| `clearing-app` | Spring Boot (Web, Security, Data JPA, Actuator) | Nhận điện, STP, Điện về, Treo, Cắt treo (Maker–Checker), monitoring, dashboard, báo cáo; **phát hành JWT RS256** và công bố `/.well-known/jwks.json`; tự xác thực lại token và phân quyền (`@PreAuthorize`, vai trò nạp từ DB) | DB `clearing_in`, schema `clearing` | S1 (process riêng từ S8) |
 | `t24-service` | Spring Boot, đóng gói `mockt24` | Nguồn sự thật về **số dư và bút toán**; giả lập lỗi | DB `t24db`, schema `t24` | S2 (process riêng từ S8) |
 | PostgreSQL ×2 | PostgreSQL 16 + Flyway, 2 instance | Lưu trữ bền vững, ràng buộc toàn vẹn (UNIQUE, CHECK, partial index) | Mỗi instance migration riêng (`clearing-app` quản lý schema `clearing`, `t24-service` quản lý schema `t24`) | S1 (tách instance từ S8) |
 | Kafka | Apache Kafka KRaft, 1 broker | Đệm bản tin vào, DLT cho bản tin hỏng | Không là nguồn sự thật | S5 |
-| Redis | Redis 7 | Tăng tốc / khóa mềm; **mất Redis không được làm sai dữ liệu** | Không là nguồn sự thật | S5 |
+| Redis | Redis 7 | Tăng tốc / khóa mềm; token bucket rate limit của `gateway` (S9); **mất Redis không được làm sai dữ liệu** (mọi bên dùng Redis đều fail-open) | Không là nguồn sự thật | S5 |
 | Jaeger | `jaegertracing/all-in-one`, profile `ms` | Thu thập trace phân tán qua OTLP, xem trên UI `:16686` | Không là nguồn sự thật | S8 (buổi 65) |
 
 
@@ -479,7 +481,7 @@ flowchart LR
         direction TB
         PGC[("postgres:16 · clearing_in · :5432<br/>profile core, full, ms")]
         PGT[("postgres:16 · t24db · :5433<br/>profile core, full, ms")]
-        RD[("redis:7 · :6379<br/>profile full")]
+        RD[("redis:7 · :6379<br/>profile full, ms")]
         KF[["Kafka KRaft · :9092<br/>profile full"]]
         KUI["kafka-ui · :8081<br/>profile full"]
         JG[["Jaeger all-in-one · UI :16686<br/>OTLP :4317/:4318 · profile ms"]]
@@ -494,7 +496,9 @@ flowchart LR
     KUI -.-> KF
     COREC --> PGC
     T24C --> PGT
-    GWC -->|"HTTP, X-Correlation-Id"| COREC
+    GWC -->|"HTTP, Bearer + X-Correlation-Id<br/>JWKS"| COREC
+    GWC -.->|"rate limit Simulator"| RD
+    GWAPP -.->|"rate limit Simulator"| RD
     COREC -->|"HTTP, X-Internal-Key"| T24C
     COREC -.->|"OTLP"| JG
     T24C -.->|"OTLP"| JG
@@ -504,11 +508,13 @@ flowchart LR
 |---|---|---|---|
 | `core` | `docker compose --profile core up -d` | Sprint 1–4, Sprint 6, demo bản lõi; dựng `postgres` (`clearing_in`) **và** `postgres-t24` (`t24db`) từ buổi 69, các process chạy trực tiếp bằng `mvnw spring-boot:run` | `direct` |
 | `full` | `docker compose --profile full up -d` | Sprint 5 trở đi | `direct` hoặc `kafka` |
-| `ms` | `docker compose --profile ms up -d` (dựng `t24-service`, `clearing-app` **và** `gateway` làm container, kèm Jaeger) | Buổi 65 trở đi: tracing phân tán (`sampling.probability=1.0`); buổi 71 trở đi: toàn hệ nhiều process đóng gói container, dùng để kiểm chứng/demo thay vì chạy `mvnw spring-boot:run` trên host; buổi 76: thêm `gateway` làm cổng vào duy nhất | `direct` |
+| `ms` | `docker compose --profile ms up -d` (dựng `t24-service`, `clearing-app` **và** `gateway` làm container, kèm Jaeger và Redis) | Buổi 65 trở đi: tracing phân tán (`sampling.probability=1.0`); buổi 71 trở đi: toàn hệ nhiều process đóng gói container, dùng để kiểm chứng/demo thay vì chạy `mvnw spring-boot:run` trên host; buổi 76: thêm `gateway` làm cổng vào duy nhất; buổi 78: Redis cho rate limit của gateway | `direct` |
 
 | Cấu hình nhạy cảm | Biến môi trường | Mặc định dev | Ghi chú |
 |---|---|---|---|
-| Khóa ký JWT | `JWT_SECRET` | chuỗi dev 32 byte | Không commit giá trị thật |
+| Khóa ký JWT (RS256, buổi 77) | `clearing.security.keys[n].{kid,private-key-pem,public-key-pem}` (biến môi trường `CLEARING_SECURITY_KEYS_0_KID`, `…_PRIVATEKEYPEM`, `…_PUBLICKEYPEM`) và `JWT_ACTIVE_KEY_ID` | Không cấu hình → `clearing-app` tự sinh cặp RSA-2048 tạm lúc khởi động | Thay `JWT_SECRET` (HS256) đã xóa. Khóa tạm nghĩa là khởi động lại thì mọi token cũ mất hiệu lực (K15). Xoay khóa: thêm khóa mới, trỏ `JWT_ACTIVE_KEY_ID` sang, giữ khóa cũ ≥ 30 phút (ADR 0011). Không commit khóa riêng — system test sinh khóa lúc chạy (buổi 79) |
+| JWKS mà gateway dùng | `JWKS_URI` | `{CLEARING_APP_URL}/.well-known/jwks.json` | Gateway chỉ cần khóa **công khai**, không giữ bí mật nào để ký |
+| Ngưỡng rate limit Simulator (gateway) | `SIMULATOR_RATE_LIMIT_REPLENISH_RATE`, `SIMULATOR_RATE_LIMIT_BURST_CAPACITY` | 2 token/giây, dồn tối đa 10 | Buổi 78, T33. Redis của gateway: `REDIS_HOST` / `REDIS_PORT` (compose `ms`: `redis`) |
 | Khóa nội bộ gọi Mock T24 (phía `clearing-app`) | `T24_INTERNAL_KEY` | `dev-internal-key` | Header `X-Internal-Key`, gửi bởi `CoreBankingClient` |
 | Khóa nội bộ gọi Mock T24 (phía `t24-service`) | `T24_SERVICE_INTERNAL_KEY` | `dev-internal-key` | Từ buổi 71 (ADR 0010): tên biến khác nhau ở hai phía, **giá trị bắt buộc phải khớp** (shared secret tĩnh, chưa đổi sang OAuth2 — xem ADR 0010) |
 | Đích định tuyến của gateway | `CLEARING_APP_URL` | `http://localhost:8080` | Buổi 76: trong `docker compose --profile ms` đổi thành `http://clearing-app:8080` (tên service trong mạng Docker) |
@@ -519,7 +525,7 @@ flowchart LR
 
 **Contract test (T28, buổi 66):** `t24-service` là provider verifier (10 contract Groovy, MockMvc trên context riêng); `clearing-app` là consumer, dùng stub WireMock sinh từ chính contract đó (`spring-cloud-starter-contract-stub-runner`) — không gọi `t24-service` thật, bổ sung cho test tích hợp chạy T24 thật.
 
-**System test hộp đen** (module `system-tests`, buổi 67–68, T1/T2/T11/T13/T19/T24/T25/T44): tách khỏi reactor của pom cha và khỏi `infra/docker-compose.yml` — có `docker-compose.system-test.yml` riêng (build 2 image từ cùng `Dockerfile` ở gốc repo, `ARG MODULE` chọn `t24-service` hay `clearing-app`, trên Postgres sạch), dựng qua Testcontainers `ComposeContainer`. Chỉ gọi `/api/**`/`/mock-t24/api/**` qua HTTP, không import code `clearing-app`/`mockt24`/`common`. Chạy bằng một lệnh riêng, không lẫn vào `./mvnw test` ở gốc: `./mvnw -f system-tests/pom.xml test` (Windows: `mvnw.cmd -f system-tests\pom.xml test`). Lần chạy đầy đủ gần nhất (buổi 68, khi `t24-service` đã tách hẳn thành process riêng): 9 test xanh, 2 phút 37 giây.
+**System test hộp đen** (module `system-tests`, buổi 67–68, T1/T2/T11/T13/T19/T24/T25/T44; T32 và đi qua gateway từ buổi 79): tách khỏi reactor của pom cha và khỏi `infra/docker-compose.yml` — có `docker-compose.system-test.yml` riêng (build 3 image từ cùng `Dockerfile` ở gốc repo, `ARG MODULE` chọn `gateway`, `clearing-app` hay `t24-service`, trên Postgres sạch, kèm Redis cho rate limit của gateway), dựng qua Testcontainers `ComposeContainer`. Mọi lời gọi `/api/**` đi qua **gateway** như Angular thật; `/mock-t24/api/**` gọi thẳng `t24-service` (gateway không định tuyến lối này); riêng T32 gọi thêm thẳng `clearing-app` để chứng minh service vẫn tự kiểm token khi bị gọi vòng qua gateway. Khóa ký JWT của `clearing-app` do test sinh lúc chạy và truyền vào qua biến môi trường (không commit khóa), để ký được token hết hạn nhưng đúng chữ ký. Chỉ gọi qua HTTP, không import code `clearing-app`/`mockt24`/`common`/`gateway`. Chạy bằng một lệnh riêng, không lẫn vào `./mvnw test` ở gốc: `./mvnw -f system-tests/pom.xml test` (Windows: `mvnw.cmd -f system-tests\pom.xml test`). Lần chạy đầy đủ gần nhất (buổi 79, 3 tiến trình qua gateway): 18 test xanh, 11 phút 22 giây (khoảng 9,5 phút là build 3 image từ cache lạnh).
 
 **Baseline hiệu năng** (`infra/baseline/run-baseline.sh`, buổi 63 và 73): bắn 1.000 điện `VALID` qua `clearing-app`, đo thông lượng và p95 độ trễ, đối chiếu bút toán ở `t24db` (biến `PGC_T24`, lọc theo mốc `posted_at` — không còn `JOIN` được bằng một câu SQL như bản lõi một DB). Kết quả ghi ở `docs/baseline.md`: bản lõi một JVM (buổi 63) ~53.6 điện/giây, p95 4.1s; hệ hai process trong Docker (buổi 73) ~22.3 điện/giây, p95 10.9s — xấu đi rõ nhưng không vọt bất thường, đúng dự đoán khi tách (ADR 0009: mục tiêu là học, không phải throughput).
 
@@ -587,25 +593,46 @@ Circuit breaker `t24` bọc cả 4 phương thức của `CoreBankingClient`, ch
 
 ### 8.5 Bảo mật
 
+Từ Sprint 9 (ADR 0011) có **hai lớp** kiểm tra độc lập. Lớp 1 ở `gateway` chỉ trả lời "token có thật và còn hạn không". Lớp 2 ở `clearing-app` xác thực lại token và quyết định "người này có được làm việc này không". Service **không** tin rằng request đã qua gateway.
+
 ```mermaid
 flowchart TB
-    R["HTTP request"] --> M{"Đường dẫn?"}
-    M -->|"/mock-t24/api/**"| F1["SecurityFilterChain @Order(1)<br/>kiểm tra X-Internal-Key"]
-    M -->|"/api/auth/login, /actuator/health"| P["Công khai"]
-    M -->|"/api/**"| F2["SecurityFilterChain chính<br/>JwtAuthenticationFilter (stateless)"]
-    F2 --> MS["@PreAuthorize theo vai trò<br/>MAKER · CHECKER · OPERATOR · ADMIN"]
+    B["Angular"] --> GW{"gateway :8000<br/>đường dẫn?"}
+    GW -->|"OPTIONS, POST /api/auth/login,<br/>/actuator/health/** của gateway"| GP["Công khai"]
+    GW -->|"/api/** khác"| L1["Lớp 1 — OAuth2 Resource Server<br/>chữ ký RS256 theo JWKS (theo kid) · exp<br/>chỉ nhận RS256 (chặn HS256 / alg none)"]
+    L1 -->|"thiếu / sai chữ ký / sửa nội dung / hết hạn"| E401["401 UNAUTHORIZED<br/>ProblemDetail, không chuyển xuống service"]
+    L1 -->|"hợp lệ"| RL{"/api/simulator/** ?"}
+    RL -->|"vượt ngưỡng (bucket theo sub)"| E429["429 TOO_MANY_REQUESTS"]
+    RL -->|"còn token / không phải Simulator"| FWD["Chuyển tiếp nguyên Authorization<br/>+ X-Correlation-Id"]
+
+    FWD --> APP{"clearing-app :8080<br/>đường dẫn?"}
+    X["Gọi vòng qua gateway<br/>(mạng nội bộ, service khác)"] -.-> APP
+    APP -->|"/api/auth/login, /.well-known/jwks.json,<br/>/actuator/health/**"| AP["Công khai"]
+    APP -->|"/api/** khác"| L2["Lớp 2 — JwtAuthenticationFilter<br/>kiểm lại chữ ký RS256 + exp<br/>chỉ lấy sub, nạp user + vai trò từ DB"]
+    L2 -->|"token không hợp lệ"| A401["401 UNAUTHORIZED"]
+    L2 --> MS["@PreAuthorize theo vai trò<br/>MAKER · CHECKER · OPERATOR · ADMIN"]
+    MS -->|"sai vai trò"| A403["403 FORBIDDEN"]
     MS --> BR["Quy tắc nghiệp vụ<br/>M3 / G2 / TS3: người duyệt ≠ người gửi duyệt<br/>M8: chỉ người giữ hồ sơ được sửa"]
-    M -->|"/actuator/** khác"| AD["Chỉ ADMIN"]
+    APP -->|"/actuator/** khác"| AD["Chỉ ADMIN"]
+
+    T["t24-service :8090<br/>/mock-t24/api/**"] --- IK["X-Internal-Key tĩnh<br/>(ADR 0010, không qua gateway)"]
 ```
 
 | Mối quan tâm | Cách làm |
 |---|---|
-| Xác thực | JWT HS256, hạn 30 phút, claim `sub`, `roles`, `fullName`; mật khẩu BCrypt |
+| Phát hành token | Chỉ `clearing-app` (`POST /api/auth/login`): JWT **RS256**, hạn 30 phút, header có `kid`, claim `sub`, `roles`, `fullName`; mật khẩu BCrypt. Chỉ `clearing-app` giữ khóa riêng; mọi bên khác chỉ cần khóa công khai qua `GET /.well-known/jwks.json` (buổi 77) |
+| Xoay khóa | Thêm khóa mới vào `clearing.security.keys`, trỏ `active-key-id` sang khóa mới, giữ khóa cũ trong JWKS ≥ TTL token rồi mới gỡ; gateway gặp `kid` lạ thì tự tải lại JWKS. Không cấu hình khóa → khóa tạm sinh lúc khởi động (K15) |
+| Xác thực — lớp 1 (gateway) | Kiểm chữ ký theo JWKS và `exp`; sai → 401 `ProblemDetail` ngay tại rìa, kèm CORS và `correlationId`, request không tới service. Không phân quyền theo vai trò |
+| Xác thực — lớp 2 (service) | `JwtAuthenticationFilter` kiểm lại chữ ký và `exp` bằng chính tập khóa của mình (không gọi mạng), **không tin claim `roles`**: nạp vai trò từ DB mỗi request, nên khóa user / thu hồi quyền có hiệu lực ngay |
+| Vì sao kiểm hai lớp | Cổng 8080 vẫn gọi được trong mạng nội bộ và route ở gateway có thể cấu hình sai; phân quyền cần dữ liệu nghiệp vụ (M3, M8) chỉ service có; vai trò phải là dữ liệu sống. Gateway vẫn kiểm để chặn token rác trước khi tốn tài nguyên service và để rate limit theo user thật (ADR 0011) |
+| Kiểm chứng | T32 hộp đen (`system-tests/GatewaySecuritySystemTest`): 6 loại token sai → 401 cả qua gateway lẫn gọi thẳng `clearing-app`; đúng token sai vai trò → 403 từ service; claim `roles` giả trong token đúng chữ ký vẫn 403. "Không chuyển xuống service" kiểm bằng WireMock ở `gateway/JwtValidationIntegrationTest` |
+| Giới hạn tốc độ | `/api/simulator/**`: `RequestRateLimiter` + Redis, bucket theo `sub`, 429 `TOO_MANY_REQUESTS`; Redis lỗi thì cho qua (fail-open) — chỉ bảo vệ tải, không bảo vệ dữ liệu (T33) |
+| CORS | Chỉ ở `gateway` (buổi 76); `clearing-app` tắt CORS để trình duyệt không thấy hai `Access-Control-Allow-Origin` |
 | Lưu token ở frontend | `sessionStorage` (chỉ token): F5 giữ phiên, đóng tab là mất; lúc khởi động gọi `/api/auth/me` để dựng lại người dùng. Không dùng `localStorage`. Đánh đổi XSS: K9 |
 | Phân quyền | Menu theo vai trò ở frontend; vai trò ở tầng method + quy tắc nghiệp vụ ở tầng service. Cả ba khung Maker–Checker có `CHECK` người duyệt ≠ người gửi ở DB: M3 (`work_cases`), G2 (`parameter_changes`), TS3 (`payment_investigations`). Tham số: chỉ ADMIN đề xuất, CHECKER duyệt, hai vai trò còn lại không thấy menu |
-| Dịch vụ nội bộ | Mock T24 dùng `X-Internal-Key`, không dùng JWT |
+| Dịch vụ nội bộ | `clearing-app` → `t24-service` dùng `X-Internal-Key` tĩnh, không dùng JWT, không đi qua gateway (ADR 0010) |
 | Dữ liệu nhạy cảm | Che số TK trong log (`190****789`); nên tránh log nguyên bản tin ở mức INFO |
-| Ngoài phạm vi | Refresh token, SSO / Keycloak, HTTPS thật (chạy local) |
+| Ngoài phạm vi | Refresh token, SSO / Keycloak / authorization server riêng (JWKS chuẩn nên đổi sau chỉ cần trỏ `jwk-set-uri`), HTTPS thật (chạy local), mTLS giữa các service |
 
 ### 8.6 Quan sát và truy vết
 
@@ -650,8 +677,8 @@ ADR đặt trong `docs/adr/`. Bảng dưới là danh mục và nơi viết theo
 | 0008 | Modular monolith, một ranh giới HTTP với Mock T24; chưa tách microservice (§1.4) | Tách `ingest`, `stp`, `casework` thành service riêng | Buổi 44 |
 | 0009 | Giai đoạn 2: tách dần theo Strangler Fig, giữ `clearing-core` không tách (§12) | Viết lại từ đầu thành microservice | Buổi 63 |
 | 0010 | Tách `t24-service`, DB riêng, giữ key tĩnh giữa service | OAuth2 client credentials ngay từ đầu | Buổi 75 |
-| 0011 | API Gateway; JWT RS256 + JWKS, kiểm quyền ở cả gateway và service | Chỉ kiểm ở gateway; giữ HS256 dùng chung secret | Buổi 80 |
-| 0012 | `ingest-service` + Transactional Outbox (polling), consumer idempotent | Publish thẳng sau commit; Debezium | Buổi 90 |
+| 0011 | API Gateway; JWT RS256 + JWKS, kiểm quyền ở cả gateway và service; rate limit Simulator (Redis, fail-open); retry ở rìa chỉ GET khi lỗi kết nối | Chỉ kiểm ở gateway; giữ HS256 dùng chung secret; retry mọi method; rate limit trong bộ nhớ | Buổi 80 (phần retry nháp buổi 78) |
+| 0012 | `ingest-service` + Transactional Outbox (polling), consumer idempotent | Publish thẳng sau commit; Debezium | Buổi 90 (nháp buổi 81: ranh giới, sự kiện `PaymentReceived` — schema ở `contracts/events/` của repo backend, luồng và 9 điểm sập) |
 | 0013 | `reporting-service` theo CQRS, `payment_events` làm outbox | Đọc thẳng DB của core | Buổi 98 |
 | 0014 | Kubernetes, ShedLock, graceful shutdown (tùy chọn) | Giữ docker compose | Buổi 108 |
 | 0015 | Một khung hồ sơ Maker–Checker (`work_cases`) cho Điện về, Treo, Cắt treo; tách trạng thái quy trình khỏi kết quả T24; "chuyển xử lý lại" tạo hồ sơ mới | Ba bảng và ba quy trình riêng; mở lại chính hồ sơ cũ (dùng lại ref) | Buổi 31 |
@@ -678,6 +705,8 @@ Mẫu một ADR: *Bối cảnh → Quyết định → Phương án đã cân nh
 | K11 | Hồ sơ báo lỗi chờ Operator chuyển xử lý lại | Chậm xử lý nếu không ai theo dõi Monitoring | Nhóm lỗi riêng trên Monitoring (Maker, Checker cũng xem được), số liệu trên Dashboard | Cảnh báo, SLA, phân công tự động |
 | K12 | Cache tham số ở bộ nhớ khi `clearing.cache.type=memory` | Chạy nhiều instance thì instance không xử lý request duyệt vẫn dùng tham số cũ tới hết TTL (≤ 30 giây) | Một instance (C1); G8 xóa cache sau commit ở instance duyệt; profile `full` có thể dùng Redis làm cache chung | Cache Redis bắt buộc khi chạy nhiều bản, hoặc phát sự kiện xóa cache qua Kafka |
 | K13 | Ba khung Maker–Checker riêng (`work_cases`, `parameter_changes`, `payment_investigations`) | Kiểm người duyệt ≠ người gửi và kiểm `version` viết lại ở ba service, dễ lệch nhau | Mỗi khung có `CHECK` ở DB và test riêng (T47, T51); lý do không gộp ở ADR 0015, 0016 | Gom phần kiểm chung vào một helper ở `common` nếu thêm khung thứ tư |
+| K14 | `clearing-app` không kết nối được (sập, đang khởi động lại) thì `gateway` trả **500** với thân lỗi mặc định của Spring Boot, không phải 502 / 503 dạng `ProblemDetail` có `code` | Angular nhận lỗi không đúng định dạng §10.1, khó phân biệt "service tạm vắng" với lỗi nghiệp vụ | GET được retry 2 lần khi lỗi kết nối (ADR 0011); thấy trong log của `GetOnlyRetryIntegrationTest` | `WebExceptionHandler` ở gateway đổi lỗi kết nối / `TimeoutException` thành 502 / 504 `ProblemDetail` (`UPSTREAM_UNAVAILABLE`); frontend báo "chưa rõ kết quả" cho POST |
+| K15 | Không cấu hình `clearing.security.keys` (dev, `docker compose --profile ms`) thì khóa ký JWT sinh tạm mỗi lần `clearing-app` khởi động | Khởi động lại là mọi token đang dùng mất hiệu lực, người dùng phải đăng nhập lại | Chấp nhận ở dev; system test cấu hình khóa cố định (buổi 79) | Cấu hình khóa PEM cố định từ secret store ở môi trường thật; chạy nhiều bản `clearing-app` thì **bắt buộc** dùng chung khóa |
 
 Các hướng mở rộng khác: master plan §13.
 
