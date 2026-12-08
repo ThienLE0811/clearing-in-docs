@@ -143,44 +143,53 @@ flowchart TB
 
 Các khối chạy được độc lập (process hoặc kho dữ liệu).
 
-> **Từ buổi 70 (Sprint 8, ADR 0010):** `clearing-app` và `t24-service` là **hai process riêng**, mỗi process một database riêng. **Từ Sprint 9 (buổi 76–79, ADR 0011):** thêm `gateway` — một cổng vào duy nhất cho Angular, đứng trước `clearing-app`: định tuyến `/api/**`, CORS, truyền `X-Correlation-Id`, xác thực JWT RS256 qua JWKS của `clearing-app` (lớp 1; `clearing-app` vẫn tự xác thực và phân quyền — lớp 2), rate limit Simulator bằng Redis, retry chỉ GET khi lỗi kết nối. Sơ đồ dưới đây mô tả trạng thái hiện tại; trạng thái trước buổi 70 (một JVM, một DB hai schema) và trước buổi 76 (Angular gọi thẳng `clearing-app`, JWT HS256) chỉ còn là lịch sử, xem ADR 0009/0010/0011.
+> **Từ buổi 70 (Sprint 8, ADR 0010):** `clearing-app` và `t24-service` là **hai process riêng**, mỗi process một database riêng. **Từ Sprint 9 (buổi 76–79, ADR 0011):** thêm `gateway` (:8000) làm cổng vào duy nhất cho Angular. **Từ Sprint 10 (buổi 81–90, ADR 0012):** tách `ingest-service` (:8070, DB `ingestdb`) sở hữu bản tin gốc, parse 4 kênh, chống trùng lần đầu, Simulator và Transactional Outbox gửi sự kiện `PaymentReceived` qua Kafka (`clearing.payments.received`) sang `clearing-app` (`clearing-core`); `gateway` định tuyến `/api/simulator/**` và `/api/ingest/**` sang `ingest-service`, mọi `/api/**` còn lại sang `clearing-app`. Sơ đồ dưới đây mô tả trạng thái hiện tại sau Sprint 10.
 
 ```mermaid
 flowchart TB
     U(["Người dùng<br/>trình duyệt"])
-    SIM(["Simulator<br/>trong clearing-app, màn hình Điện về"])
 
     SPA["Angular SPA<br/>NG-ZORRO, :4200"]
 
     subgraph GWJVM["gateway — JVM riêng (WebFlux), :8000"]
-        GW["Gateway<br/>/api/** → clearing-app · CORS · X-Correlation-Id<br/>xác thực JWT RS256 (lớp 1) · rate limit Simulator · retry GET"]
+        GW["Gateway<br/>/api/simulator/**, /api/ingest/** → ingest-service<br/>/api/** còn lại → clearing-app · CORS · X-Correlation-Id<br/>xác thực JWT RS256 (lớp 1) · rate limit Simulator · retry GET"]
+    end
+    subgraph INGJVM["ingest-service — JVM riêng, :8070"]
+        ING["Ingest Service<br/>parse 4 kênh · Simulator · /api/ingest/messages<br/>OutboxRelay · /internal/outbox/stats<br/>xác thực lại JWT (claims) + @PreAuthorize (lớp 2)"]
     end
     subgraph APPJVM["clearing-app — JVM riêng, :8080"]
-        APP["Clearing In<br/>/api/** · ký JWT RS256 · /.well-known/jwks.json<br/>xác thực lại + @PreAuthorize (lớp 2)"]
+        APP["Clearing Core<br/>consumer clearing.payments.received · STP · Điện về/Treo/Cắt treo<br/>ký JWT RS256 · /.well-known/jwks.json · @PreAuthorize (lớp 2)"]
     end
     subgraph T24JVM["t24-service — JVM riêng, :8090"]
-        MT["Mock T24<br/>/mock-t24/api/**  ·  X-Internal-Key"]
+        MT["Mock T24<br/>/mock-t24/api/** · X-Internal-Key theo caller"]
     end
 
+    PGI[("PostgreSQL 16<br/>ingestdb, schema ingest<br/>received_messages + outbox")]
     PGC[("PostgreSQL 16<br/>clearing_in, schema clearing<br/>:5432")]
     PGT[("PostgreSQL 16<br/>t24db, schema t24<br/>:5433")]
-    KF[["Kafka (Sprint 5)<br/>clearing.incoming.raw + DLT"]]
-    RD[("Redis (Sprint 5)<br/>chống trùng sớm, khóa mềm, cache<br/>+ rate limit của gateway (Sprint 9)")]
-    JG[["Jaeger (Sprint 8, profile ms)<br/>trace ingest → STP → T24"]]
+    KF[["Kafka<br/>clearing.incoming.raw + DLT<br/>clearing.payments.received + DLT"]]
+    RD[("Redis<br/>ingest: idem:* · app: khóa mềm, cache<br/>gateway: rate limit Simulator")]
+    JG[["Jaeger (profile ms)<br/>trace gateway → ingest → Outbox → Kafka → core → T24"]]
 
     U --> SPA
-    SPA -->|"HTTP JSON + Bearer<br/>(buổi 76: qua gateway, không gọi thẳng :8080 nữa)"| GW
-    GW -->|"HTTP, chuyển tiếp Bearer + X-Correlation-Id"| APP
-    GW -->|"GET /.well-known/jwks.json<br/>(khóa công khai, có cache)"| APP
-    GW -.->|"token bucket theo user,<br/>Redis lỗi thì cho qua"| RD
-    SIM -.->|"giai đoạn A: gọi thẳng"| APP
-    SIM -.->|"giai đoạn B: publish"| KF
-    KF -.->|"consumer, manual ack"| APP
+    SPA -->|"HTTP JSON + Bearer<br/>(qua gateway :8000)"| GW
+    GW -->|"/api/simulator/**, /api/ingest/**"| ING
+    GW -->|"/api/** còn lại"| APP
+    GW -->|"GET /.well-known/jwks.json"| APP
+    GW -.->|"token bucket theo user"| RD
+    ING -->|"JDBC"| PGI
+    ING -.->|"idem:*"| RD
+    ING -->|"chỉ đọc /admin/accounts<br/>X-Internal-Key riêng"| MT
+    ING -->|"OutboxRelay<br/>clearing.payments.received"| KF
+    KF -.->|"clearing.incoming.raw"| ING
+    KF -->|"consumer, ack sau commit"| APP
+    APP -->|"HTTP /internal/outbox/stats"| ING
     APP -->|"HTTP qua mạng<br/>CoreBankingClient, X-Internal-Key"| MT
-    APP -->|"HTTP<br/>T24HealthIndicator"| MT
     APP -->|"JDBC"| PGC
     MT -->|"JDBC"| PGT
     APP -.-> RD
+    GW -.->|"OTLP"| JG
+    ING -.->|"OTLP"| JG
     APP -.->|"OTLP"| JG
     MT -.->|"OTLP"| JG
 ```
@@ -189,14 +198,15 @@ flowchart TB
 
 | Container | Công nghệ | Trách nhiệm | Dữ liệu sở hữu | Có từ |
 |---|---|---|---|---|
-| Angular SPA | Angular standalone, NG-ZORRO | 6 menu theo vai trò (Dashboard, Điện về, Treo, Cắt treo, Monitoring, Báo cáo); không chứa nghiệp vụ | Không (chỉ token JWT trong `sessionStorage`) | S1 |
-| `gateway` | Spring Cloud Gateway (WebFlux, reactive), OAuth2 Resource Server | Một cổng vào cho Angular: định tuyến `/api/**` sang `clearing-app`, CORS, truyền `X-Correlation-Id`, timeout theo route; xác thực JWT RS256 qua JWKS (401 ngay tại rìa, không phân quyền theo vai trò); rate limit `/api/simulator/**` (429); retry chỉ GET khi lỗi kết nối | Không (stateless, không DB; bucket rate limit ở Redis) | S9 (buổi 76–78) |
-| `clearing-app` | Spring Boot (Web, Security, Data JPA, Actuator) | Nhận điện, STP, Điện về, Treo, Cắt treo (Maker–Checker), monitoring, dashboard, báo cáo; **phát hành JWT RS256** và công bố `/.well-known/jwks.json`; tự xác thực lại token và phân quyền (`@PreAuthorize`, vai trò nạp từ DB) | DB `clearing_in`, schema `clearing` | S1 (process riêng từ S8) |
-| `t24-service` | Spring Boot, đóng gói `mockt24` | Nguồn sự thật về **số dư và bút toán**; giả lập lỗi | DB `t24db`, schema `t24` | S2 (process riêng từ S8) |
-| PostgreSQL ×2 | PostgreSQL 16 + Flyway, 2 instance | Lưu trữ bền vững, ràng buộc toàn vẹn (UNIQUE, CHECK, partial index) | Mỗi instance migration riêng (`clearing-app` quản lý schema `clearing`, `t24-service` quản lý schema `t24`) | S1 (tách instance từ S8) |
-| Kafka | Apache Kafka KRaft, 1 broker | Đệm bản tin vào, DLT cho bản tin hỏng | Không là nguồn sự thật | S5 |
-| Redis | Redis 7 | Tăng tốc / khóa mềm; token bucket rate limit của `gateway` (S9); **mất Redis không được làm sai dữ liệu** (mọi bên dùng Redis đều fail-open) | Không là nguồn sự thật | S5 |
-| Jaeger | `jaegertracing/all-in-one`, profile `ms` | Thu thập trace phân tán qua OTLP, xem trên UI `:16686` | Không là nguồn sự thật | S8 (buổi 65) |
+| Angular SPA | Angular standalone, NG-ZORRO | Menu theo vai trò; nhất quán trễ (hiển thị "đã nhận ở ingest, đang chuyển sang core" + polling, timeline 2 mốc); không chứa nghiệp vụ | Không (chỉ token JWT trong `sessionStorage`, tạm giữ mã điện vừa bắn Simulator) | S1 (cập nhật S10) |
+| `gateway` | Spring Cloud Gateway (WebFlux, reactive), OAuth2 Resource Server | Cổng vào duy nhất cho Angular: định tuyến `/api/simulator/**` và `/api/ingest/**` sang `ingest-service`, `/api/**` còn lại sang `clearing-app`; CORS, `X-Correlation-Id`, JWT RS256 qua JWKS (lớp 1), rate limit Simulator (429), retry chỉ GET | Không (stateless, không DB; bucket rate limit ở Redis) | S9 (cập nhật S10) |
+| `ingest-service` | Spring Boot (Web, Security, Data JPA, Kafka) | Cửa nhận điện: parse 4 kênh, chống trùng lần đầu (`UNIQUE`, Redis `idem:*`), Simulator, consumer `clearing.incoming.raw`, Transactional Outbox + `OutboxRelay` phát `PaymentReceived`, `GET /api/ingest/messages`, `/internal/outbox/stats` | DB `ingestdb`, schema `ingest` (`received_messages`, `outbox`) | S10 (buổi 81–90) |
+| `clearing-app` | Spring Boot (Web, Security, Data JPA, Actuator, Kafka) | `clearing-core`: consumer `clearing.payments.received`, STP, Điện về, Treo, Cắt treo (Maker–Checker), monitoring (lag + outbox backlog), dashboard, báo cáo; **phát hành JWT RS256** và công bố `/.well-known/jwks.json`; tự xác thực và phân quyền (`@PreAuthorize`, vai trò nạp từ DB) | DB `clearing_in`, schema `clearing` | S1 (process riêng từ S8) |
+| `t24-service` | Spring Boot, đóng gói `mockt24` | Nguồn sự thật về **số dư và bút toán**; giả lập lỗi; phân biệt caller qua `X-Internal-Key` (`clearing-app`, `ingest-service`) | DB `t24db`, schema `t24` | S2 (process riêng từ S8) |
+| PostgreSQL ×3 | PostgreSQL 16 + Flyway | Lưu trữ bền vững, ràng buộc toàn vẹn (`UNIQUE`, `CHECK`, partial index) | Mỗi service quản lý DB/schema riêng (`ingestdb`, `clearing_in`, `t24db`) | S1 (tách dần S8, S10) |
+| Kafka | Apache Kafka KRaft, 1 broker | Đệm bản tin thô (`clearing.incoming.raw`) và sự kiện đã chuẩn hóa (`clearing.payments.received`) + DLT | Không là nguồn sự thật | S5 (mở rộng S10) |
+| Redis | Redis 7 | `ingest-service`: chống trùng sớm `idem:*`; `clearing-app`: khóa mềm, cache; `gateway`: rate limit Simulator; mọi bên đều fail-open | Không là nguồn sự thật | S5 (mở rộng S9–S10) |
+| Jaeger | `jaegertracing/all-in-one`, profile `ms` | Thu thập trace phân tán qua OTLP xuyên `gateway → ingest → Outbox → Kafka → core → T24`, xem trên UI `:16686` | Không là nguồn sự thật | S8 (cập nhật S10) |
 
 
 ---
@@ -349,8 +359,8 @@ Vòng đời hồ sơ (`ORIGINAL → PENDING → PROCESSING → AUTHORISED`, `t2
 
 | Mã | Luồng | Kích hoạt | Luồng / executor | Transaction |
 |---|---|---|---|---|
-| RT1 | Nhận điện (giai đoạn A) | Simulator gọi API | Request thread | TX1 insert |
-| RT2 | Nhận điện (giai đoạn B) | Kafka consumer | 3 consumer thread | TX1 insert, **ack sau commit** |
+| RT1 | Nhận điện ở `ingest-service` (REST / Simulator) | `POST /api/simulator/*` qua gateway | Request thread + `OutboxRelay` | TX ngắn ghi `received_messages` + `outbox` |
+| RT2 | Nhận điện qua Kafka → `clearing-core` | `clearing.incoming.raw` (ingest) & `clearing.payments.received` (core) | 3 consumer thread (`PaymentReceivedConsumer`) | `PaymentIntakeService` TX `REQUIRES_NEW` insert `RECEIVED`, **ack sau commit** |
 | RT3 | STP chặng DIRECT | Sự kiện `AFTER_COMMIT` sau TX1 | `stpExecutor` (4–8 thread) | TX2, TX3 ngắn; lỗi thì mở hồ sơ trong TX3 |
 | RT4 | Thao tác hồ sơ (nhận GD, sửa, gửi duyệt, trả về) | Maker / Checker trên Điện về, Treo, Cắt treo | Request thread | TX ngắn |
 | RT5 | Duyệt Điện về → chạy lại STP | Checker bấm Duyệt | Request thread | TX1 duyệt, TX2 kết quả |
@@ -370,8 +380,8 @@ Vòng đời hồ sơ (`ORIGINAL → PENDING → PROCESSING → AUTHORISED`, `t2
 
 | Mã | Gọi T24 | Khóa chống trùng | Khi lỗi | Sơ đồ |
 |---|---|---|---|---|
-| RT1 | Không | `UNIQUE (channel, source_ref)` | Trùng → trả bản ghi cũ | master plan §3.3 |
-| RT2 | Không | Như RT1 + Redis `idem:*` | Parse lỗi → DLT; sập trước ack → nhận lại, trùng → ack | §6.2 |
+| RT1 | Chỉ đọc `/admin/accounts` (Simulator) | `UNIQUE (channel, source_ref)` ở `ingestdb` + `idem:*` | Trùng → trả bản ghi cũ; parse lỗi → `400` | §6.2 |
+| RT2 | Không | Như RT1 + `UNIQUE (channel, source_ref)` ở `coredb` (`uq_payment_source`) | Sự kiện hỏng → `clearing.payments.received.DLT`; sập trước ack → nhận lại, trùng → ack | §6.2 |
 | RT3 | `getAccount`, `post` | `posting_ref` gốc | Lỗi người hưởng → Treo; lỗi dữ liệu / Cần kiểm tra → Điện về; 503 → retry; timeout → inquiry | master plan §3.3 |
 | RT4 | `getAccount` (M5) | `@Version`, nhận GD có điều kiện (M8), partial unique index (M2) | 409 / 403 cho người dùng | master plan §5.7 |
 | RT5 | `getAccount`, `post` | Ref `-D{id}`, `@Version` | Như RT3; hồ sơ Điện về đóng `ERROR` nếu điện rơi lại vào hàng chờ | master plan §6.1 |
@@ -387,35 +397,51 @@ Vòng đời hồ sơ (`ORIGINAL → PENDING → PROCESSING → AUTHORISED`, `t2
 | RT13 | Không | — | — | — |
 | RT14 | Như RT6 / RT7 | Dòng `QUEUED` + `@Version` + ref theo hồ sơ | Dòng hỏng → `SKIPPED`; sập trước publish → `RecoveryJob` phát lại | master plan §6.8 |
 
-### 6.2 Nhận điện qua Kafka (giai đoạn B)
+### 6.2 Nhận điện qua `ingest-service`, Outbox và Kafka (Sprint 10, ADR 0012)
 
 ```mermaid
 sequenceDiagram
     autonumber
-    participant SIM as Simulator
-    participant K as Kafka
-    participant C as Consumer
-    participant ING as IngestService
-    participant DB as PostgreSQL
+    participant CH as Kênh / Simulator
+    participant GW as gateway (:8000)
+    participant ING as ingest-service (:8070)
+    participant IDB as ingestdb
+    participant RL as OutboxRelay
+    participant K as Kafka<br/>clearing.payments.received
+    participant CORE as clearing-core consumer
+    participant CDB as coredb
     participant STP as StpService
 
-    SIM->>K: publish, key channel:sourceRef
-    K->>C: record
-    C->>ING: receive()
-    alt Parse lỗi
-        ING-->>C: lỗi parse
-        C->>K: chuyển sang DLT
+    CH->>GW: POST /api/simulator/messages
+    GW->>ING: chuyển tiếp (đã xác thực JWT)
+    ING->>ING: parse theo kênh, Redis idem:*
+    alt Bản tin lỗi định dạng
+        ING-->>CH: 400 (hoặc đẩy clearing.incoming.raw.DLT nếu qua Kafka)
     else Hợp lệ
-        ING->>DB: TX1 insert RECEIVED
-        opt Trùng (channel, source_ref)
-            ING-->>C: trả bản ghi cũ
+        ING->>IDB: TX: INSERT received_messages + INSERT outbox
+        IDB-->>ING: commit
+        ING-->>CH: 201 {receivedMessageId, channel, sourceRef}
+        loop Mỗi 500ms (SKIP LOCKED)
+            RL->>IDB: SELECT ... WHERE published_at IS NULL FOR UPDATE SKIP LOCKED
+            RL->>K: publish key channel:sourceRef (acks=all)
+            K-->>RL: ack
+            RL->>IDB: UPDATE outbox SET published_at = now()
         end
-        C->>K: ack sau commit TX1
-        ING-->>STP: event (async)
+        K->>CORE: record (PaymentReceived v1)
+        alt Sự kiện sai schema / dữ liệu
+            CORE->>K: đẩy clearing.payments.received.DLT + ack offset
+        else Hợp lệ
+            CORE->>CDB: TX REQUIRES_NEW: INSERT incoming_payments (RECEIVED, ingest_received_at) + payment_events
+            opt Trùng (channel, source_ref)
+                CORE-->>CORE: đọc lại bản ghi cũ, không kích STP
+            end
+            CORE->>K: ack sau commit
+            CORE-->>STP: AFTER_COMMIT, @Async
+        end
     end
 ```
 
-Sập sau commit nhưng trước ack: Kafka gửi lại, gặp trùng nên ack. Điện `RECEIVED` chưa được STP xử lý do `RecoveryJob` nhặt lại.
+Sập sau khi `ingestdb` commit trước khi `OutboxRelay` publish: dòng `outbox` vẫn còn `published_at IS NULL`, khi `ingest-service` lên lại sẽ publish bù (T34). Relay publish xong nhưng sập trước khi ghi `published_at`, hoặc core commit xong nhưng sập trước khi ack Kafka: sự kiện được gửi lại, `uq_payment_source` ở `coredb` chặn tạo điện trùng và consumer ack để đi tiếp (T35). Điện `RECEIVED` chưa kịp kích STP trong core vẫn được `RecoveryJob` quét lại sau 1 phút (dựa trên `received_at` của core, tách khỏi `ingest_received_at`).
 
 ### 6.3 Timeout khi hạch toán → inquiry
 
@@ -527,6 +553,8 @@ flowchart LR
 
 **System test hộp đen** (module `system-tests`, buổi 67–68, T1/T2/T11/T13/T19/T24/T25/T44; T32 và đi qua gateway từ buổi 79): tách khỏi reactor của pom cha và khỏi `infra/docker-compose.yml` — có `docker-compose.system-test.yml` riêng (build 3 image từ cùng `Dockerfile` ở gốc repo, `ARG MODULE` chọn `gateway`, `clearing-app` hay `t24-service`, trên Postgres sạch, kèm Redis cho rate limit của gateway), dựng qua Testcontainers `ComposeContainer`. Mọi lời gọi `/api/**` đi qua **gateway** như Angular thật; `/mock-t24/api/**` gọi thẳng `t24-service` (gateway không định tuyến lối này); riêng T32 gọi thêm thẳng `clearing-app` để chứng minh service vẫn tự kiểm token khi bị gọi vòng qua gateway. Khóa ký JWT của `clearing-app` do test sinh lúc chạy và truyền vào qua biến môi trường (không commit khóa), để ký được token hết hạn nhưng đúng chữ ký. Chỉ gọi qua HTTP, không import code `clearing-app`/`mockt24`/`common`/`gateway`. Chạy bằng một lệnh riêng, không lẫn vào `./mvnw test` ở gốc: `./mvnw -f system-tests/pom.xml test` (Windows: `mvnw.cmd -f system-tests\pom.xml test`). Lần chạy đầy đủ gần nhất (buổi 79, 3 tiến trình qua gateway): 18 test xanh, 11 phút 22 giây (khoảng 9,5 phút là build 3 image từ cache lạnh).
 
+*Bổ sung buổi 86 (T34, T35 — ADR 0012):* compose hệ thống nay có thêm `ingest-service` + `postgres-ingest` + Kafka (từ buổi 84) và một proxy TCP `kafka-ingest` (`alpine/socat`) — ingest đi tới Kafka qua listener `INGEST` riêng xuyên proxy này, `clearing-app` vẫn dùng listener thường. `OutboxCrashSystemTest` dựng sự cố thật bằng Docker (`ComposeFaults`): kill proxy để cắt riêng đường ingest → Kafka, `docker kill` ingest, đặt lại `published_at` trong `ingestdb`; kết quả nghiệp vụ vẫn kiểm qua API. Không tách Kafka sang mạng Docker riêng vì ambassador `socat` của Testcontainers không nối được service nằm ở hai mạng. Lần chạy đầy đủ 08/12/2026 (4 app + Kafka, image có cache): 20 test xanh, 4 phút 41 giây.
+
 **Baseline hiệu năng** (`infra/baseline/run-baseline.sh`, buổi 63 và 73): bắn 1.000 điện `VALID` qua `clearing-app`, đo thông lượng và p95 độ trễ, đối chiếu bút toán ở `t24db` (biến `PGC_T24`, lọc theo mốc `posted_at` — không còn `JOIN` được bằng một câu SQL như bản lõi một DB). Kết quả ghi ở `docs/baseline.md`: bản lõi một JVM (buổi 63) ~53.6 điện/giây, p95 4.1s; hệ hai process trong Docker (buổi 73) ~22.3 điện/giây, p95 10.9s — xấu đi rõ nhưng không vọt bất thường, đúng dự đoán khi tách (ADR 0009: mục tiêu là học, không phải throughput).
 
 ---
@@ -565,17 +593,20 @@ flowchart LR
 
 ```mermaid
 flowchart TB
-    A["Bản tin đến"] --> B{"Redis idem:<br/>channel:sourceRef?"}
-    B -->|"đã có"| X["Bỏ qua sớm"]
-    B -->|"chưa có / Redis lỗi"| C{"INSERT<br/>UNIQUE (channel, source_ref)"}
-    C -->|"vi phạm"| Y["Trả bản ghi cũ"]
-    C -->|"OK"| D["STP với posting_ref<br/>tất định theo chặng"]
-    D --> E{"T24: đã có<br/>bút toán cùng ref?"}
-    E -->|"có"| Z["Trả kết quả cũ<br/>duplicated = true"]
-    E -->|"chưa"| F["Hạch toán"]
+    A["Bản tin đến ingest-service"] --> B{"Lớp 1 (ingest): Redis idem:*<br/>channel:sourceRef?"}
+    B -->|"đã có"| X["Bỏ qua sớm, trả bản ghi cũ"]
+    B -->|"chưa có / Redis lỗi"| C{"Lớp 2 (ingestdb): INSERT<br/>UNIQUE (channel, source_ref)"}
+    C -->|"vi phạm"| Y["Trả bản ghi cũ, không ghi outbox mới"]
+    C -->|"OK + ghi outbox"| D["OutboxRelay → Kafka → clearing-core"]
+    D --> E{"Lớp 3 (coredb): INSERT<br/>UNIQUE (channel, source_ref)"}
+    E -->|"vi phạm (relay lặp / chưa ack)"| Z["Ack offset, không kích STP"]
+    E -->|"OK"| F["STP với posting_ref<br/>tất định theo chặng"]
+    F --> G{"Lớp 4 (t24db): đã có<br/>bút toán cùng posting_ref?"}
+    G -->|"có"| W["Trả kết quả cũ<br/>duplicated = true"]
+    G -->|"chưa"| H["Hạch toán T24"]
 ```
 
-Mỗi lớp có thể lọt; lớp sau vẫn chặn được. Lớp duy nhất **bắt buộc đúng** là DB `UNIQUE` và idempotency của T24.
+Mỗi lớp có thể lọt (Redis mất dữ liệu, `OutboxRelay` gửi lặp at-least-once); lớp sau vẫn chặn được. Hai chốt bắt buộc đúng là `UNIQUE (channel, source_ref)` ở DB (`ingestdb` chặn kênh gửi lặp ngay ở cửa; `coredb` chặn trùng do Kafka at-least-once) và idempotency theo `posting_ref` ở `t24db`.
 
 ### 8.4 Phân loại lỗi và cách xử lý
 
@@ -678,7 +709,7 @@ ADR đặt trong `docs/adr/`. Bảng dưới là danh mục và nơi viết theo
 | 0009 | Giai đoạn 2: tách dần theo Strangler Fig, giữ `clearing-core` không tách (§12) | Viết lại từ đầu thành microservice | Buổi 63 |
 | 0010 | Tách `t24-service`, DB riêng, giữ key tĩnh giữa service | OAuth2 client credentials ngay từ đầu | Buổi 75 |
 | 0011 | API Gateway; JWT RS256 + JWKS, kiểm quyền ở cả gateway và service; rate limit Simulator (Redis, fail-open); retry ở rìa chỉ GET khi lỗi kết nối | Chỉ kiểm ở gateway; giữ HS256 dùng chung secret; retry mọi method; rate limit trong bộ nhớ | Buổi 80 (phần retry nháp buổi 78) |
-| 0012 | `ingest-service` + Transactional Outbox (polling), consumer idempotent | Publish thẳng sau commit; Debezium | Buổi 90 (nháp buổi 81: ranh giới, sự kiện `PaymentReceived` — schema ở `contracts/events/` của repo backend, luồng và 9 điểm sập) |
+| 0012 | `ingest-service` + Transactional Outbox (polling), consumer idempotent; quan sát backlog & UI nhất quán trễ | Publish thẳng sau commit; Debezium; đồng bộ `rawMessage` qua REST | Buổi 90 (nháp buổi 81, hoàn thiện buổi 82–90) |
 | 0013 | `reporting-service` theo CQRS, `payment_events` làm outbox | Đọc thẳng DB của core | Buổi 98 |
 | 0014 | Kubernetes, ShedLock, graceful shutdown (tùy chọn) | Giữ docker compose | Buổi 108 |
 | 0015 | Một khung hồ sơ Maker–Checker (`work_cases`) cho Điện về, Treo, Cắt treo; tách trạng thái quy trình khỏi kết quả T24; "chuyển xử lý lại" tạo hồ sơ mới | Ba bảng và ba quy trình riêng; mở lại chính hồ sơ cũ (dùng lại ref) | Buổi 31 |
@@ -693,7 +724,7 @@ Mẫu một ADR: *Bối cảnh → Quyết định → Phương án đã cân nh
 | # | Rủi ro / nợ | Ảnh hưởng | Giảm thiểu hiện tại | Hướng xử lý sau |
 |---|---|---|---|---|
 | K1 | Chỉ 1 instance, scheduler không phân tán | Chạy 2 instance sẽ chạy job trùng (vẫn an toàn nhờ `SKIP LOCKED` + `@Version`, nhưng lãng phí) | C1 | ShedLock (giai đoạn 2, Sprint 12) |
-| K2 | `@TransactionalEventListener` mất sự kiện nếu sập ngay sau commit | Điện nằm ở `RECEIVED` | `RecoveryJob` quét sau 1 phút | Transactional Outbox (giai đoạn 2, Sprint 10–11) |
+| K2 | `@TransactionalEventListener` mất sự kiện nếu sập ngay sau commit | Điện nằm ở `RECEIVED` trong core (khe `ingest → core` đã đóng bằng Outbox ở Sprint 10) | `RecoveryJob` quét sau 1 phút | Outbox cho `payment_events` → reporting (Sprint 11, ADR 0013) |
 | K3 | TK TTTN là điểm nóng khóa | Bút toán vào / ra TK TTTN cùng kênh xếp hàng | Số điện phải vào TK TTTN nhỏ | Tách TK TTTN theo lý do / ngày |
 | K4 | Mock T24 chung JVM | Không mô phỏng được mạng chập chờn thật, T24 sập kéo app sập | Lỗi được giả lập qua chế độ `SLOW`, `RANDOM_FAIL`… | Tách thành `t24-service` + Toxiproxy (giai đoạn 2, Sprint 8) |
 | K5 | Nostro không theo dõi số dư | Không đối soát được phía Nostro | Ghi đủ bút toán | Đối soát cuối ngày (Spring Batch) |
