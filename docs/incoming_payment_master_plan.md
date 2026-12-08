@@ -942,7 +942,7 @@ Menu dựng từ `roles` trong `/api/auth/me`; route guard theo bảng này. Bac
 
   Cột: kênh, số tiền, chặng, `current_posting_ref`, mã lỗi, `retry_count`, `next_retry_at`, nhãn (*Đang tự retry* / *Chưa rõ kết quả – cần inquiry* / *Lỗi – chờ chuyển xử lý lại*), người duyệt, thời điểm. Dòng Báo có / Trả lại có cảnh báo *tiền đang ở TK TTTN*. Chọn nhiều dòng → **Chuyển xử lý lại**.
 - Không có nút Retry thủ công: lỗi tạm thời do `RetryJob` tự chạy lại; lỗi cần người quyết định đã nằm ở hàng chờ Điện về, hoặc chờ chuyển xử lý lại.
-- Thẻ sức khỏe: trạng thái circuit breaker `t24`, DB pool (HikariCP), heap; Sprint 5 thêm Kafka consumer lag.
+- Thẻ sức khỏe: trạng thái circuit breaker `t24`, DB pool (HikariCP), heap; Sprint 5 thêm Kafka consumer lag. Giai đoạn 2 (buổi 85, ADR 0012): thẻ Kafka đo group `clearing-core` trên `clearing.payments.received` và thêm **cảnh báo DLT** — số sự kiện đang nằm trong `clearing.payments.received.DLT` (`kafka.deadLetter.count`) cùng thời điểm sự kiện gần nhất (`lastAt`). `count > 0` là cảnh báo (thẻ viền vàng), không kéo `status` xuống `DOWN`: sự kiện hỏng không chặn consumer, nên đây là chỗ duy nhất người vận hành thấy có điện bị kẹt giữa `ingest-service` và core.
 
 **Chuyển xử lý lại** (`CaseTransferService`) — `POST /api/monitoring/cases/transfer` body `{caseIds, note}`; mỗi hồ sơ một transaction:
 
